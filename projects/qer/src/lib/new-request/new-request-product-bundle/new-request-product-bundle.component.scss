@@ -1,0 +1,21 @@
+@import '@elemental-ui/core/src/styles/_palette.scss';
+@import '../new-request-global.scss';
+
+@include Layout-Styles;
+:host {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  .imx-product-bundle-container {
+    height: 100%;
+    display: flex;
+    column-gap: 24px;
+    overflow: hidden;
+
+    .imx-bundle-container {
+      min-width: 600px;
+      max-width: 600px;
+      padding: 0;
+    }
+  }
+}

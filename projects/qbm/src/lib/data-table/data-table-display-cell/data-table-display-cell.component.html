@@ -1,0 +1,7 @@
+<div>
+  {{ property?.Type === ValType.Date
+    ? (column?.GetValue() | shortDate )
+    : column?.GetDisplayValue()
+  }}
+</div>
+<div subtitle>{{ getSubtitleText()}}</div>
