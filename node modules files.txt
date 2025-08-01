@@ -1,0 +1,7 @@
+node modules files
+_eui_palette.scss
+.\essec-oi-angular\node_modules\@elemental-ui\core\src\styles
+
+Constants.d.ts: (doch nicht genutzt)
+.\essec-oi-angular\node_modules\imx-qbm-dbts\dist
+
