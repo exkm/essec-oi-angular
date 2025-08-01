@@ -4,7 +4,7 @@
       <eui-logo [size]="72"></eui-logo>
     </div>
     <div *ngIf="logoUrl">
-      <img class="custom-logo" [src]="logoUrl" [alt]="" />
+      <img class="custom-logo" [src]="logoUrl" [style.width]="logoUrl.endsWith('.svg') ? '300px' : ''" alt="logo of the company" />
     </div>
     <h1 data-imx-identifier="product-name-title">
       {{ product.name }}
