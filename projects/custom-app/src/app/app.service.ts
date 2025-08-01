@@ -79,7 +79,7 @@ export class AppService {
 
   private async setTitle(): Promise<void> {
     const imxConfig = await this.systemInfoService.getImxConfig();
-    const name = imxConfig.ProductName || Globals.QIM_ProductNameFull;
+    const name = 'ESSEC Business School';
     const title = `${name} ${this.config.Config.Title}`;
     this.title.setTitle(title);
 

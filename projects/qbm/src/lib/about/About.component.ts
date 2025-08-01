@@ -79,10 +79,7 @@ export class AboutComponent implements OnInit {
   }
 
   public async ngOnInit(): Promise<void> {
-    const imxConfig = await this.systemInfoService.getImxConfig();
-    const name = imxConfig.ProductName;
-    if (name)
-      this.product['Name'] = name;
+    this.product['Name'] = 'ESSEC Business School';
 
     await this.update({ PageSize: this.settings.DefaultPageSize, StartIndex: 0, OrderBy: 'ComponentName' });
   }
