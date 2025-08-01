@@ -95,10 +95,8 @@ export class AppService {
   }
 
   private async setTitle(): Promise<void> {
-    const imxConfig = await this.systemInfoService.getImxConfig();
-    const name = imxConfig.ProductName || Globals.QIM_ProductNameFull;
     this.config.Config.Title = await this.translateService.get('#LDS#Heading Password Reset Portal').toPromise();
-    const title = `${name} ${this.config.Config.Title}`;
+    const title = `ESSEC Business School ${this.config.Config.Title}`;
     this.title.setTitle(title);
 
     await this.updateSplash(title);

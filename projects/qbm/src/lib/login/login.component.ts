@@ -168,10 +168,7 @@ export class LoginComponent implements OnInit, OnDestroy, AfterViewChecked {
       // make relative URL absolute if needed
       this.logoUrl = new URL(config.CompanyLogoUrl, this.appConfigService.BaseUrl).href;
     }
-    const name = config.ProductName;
-    if (name) {
-      this.product.name = name;
-    }
+    this.product.name = 'ESSEC Business School';
 
     this.initCustomAuthFlowView(this.selectedConfigProvider);
     this.splash.close();
