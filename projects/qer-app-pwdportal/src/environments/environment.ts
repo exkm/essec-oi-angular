@@ -30,11 +30,13 @@
 
 export const environment = {
   production: false,
-  clientUrl: 'http://localhost:8182',
+  clientUrl: 'https://localhost/ApiServer',
   appName: 'qer-app-pwdportal',
   appVersion: '1.0.0'
 };
 
+// for test on Exellient OI Testsystem: clientUrl: 'https://162.244.28.109/ApiServer',
+// for productive system essec: clientUrl: 'https://localhost/ApiServer'
 /*
  * For easier debugging in development mode, you can import the following file
  * to ignore zone related error stack frames such as `zone.run`, `zoneDelegate.invokeTask`.
