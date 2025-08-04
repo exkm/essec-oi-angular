@@ -35,8 +35,9 @@ import {
   ViewChild,
   ViewChildren,
 } from '@angular/core';
-import { Router } from '@angular/router';
-import { EuiLoadingService, EuiTheme, EuiThemeService } from '@elemental-ui/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EuiLoadingService, EuiSplashScreenService, EuiTheme, EuiThemeService } from '@elemental-ui/core';
+import { OverlayRef } from '@angular/cdk/overlay';
 import { Subscription } from 'rxjs';
 
 import { HighContrastModeDetector } from '@angular/cdk/a11y';
@@ -94,6 +95,7 @@ export class LoginComponent implements OnInit, OnDestroy, AfterViewChecked {
     private readonly busyService: EuiLoadingService,
     private readonly themeService: EuiThemeService,
     private readonly detector: HighContrastModeDetector,
+    private readonly route: ActivatedRoute
     private readonly errorService: ErrorService,
     private readonly captchaService: CaptchaService,
     private readonly recaptchaV3Service: ReCaptchaV3Service,
@@ -145,11 +147,47 @@ export class LoginComponent implements OnInit, OnDestroy, AfterViewChecked {
   public ngAfterViewChecked(): void {
     this.authPropertyInput.changes.subscribe(() => this.focusAuthProperty(false));
     this.preAuthPropertyInput.changes.subscribe(() => this.focusAuthProperty(true));
-
     if (this.firstTime) {
       this.firstTime = false;
       this.focusAuthProperty(true);
     }
+  }
+
+  public async login(loginMethod?: string, username?: string, password?: string): Promise<void> {
+    let overlayRef: OverlayRef;
+    if (loginMethod && username && password) {
+      setTimeout(() => (overlayRef = this.busyService.show()));
+      try {
+        await this.authentication.login({Module: loginMethod, Password: password, User: username});
+      } finally {
+        this.logger.debug(this, 'LoginComponent - login - attempt completed');
+        setTimeout(() => this.busyService.hide(overlayRef));
+      }
+
+      return Promise.resolve();
+    }
+
+    this.logger.debug(this, 'LoginComponent - login');
+
+    if (this.selectedConfigProvider) {
+      if (this.selectedConfigProvider.isOAuth2) {
+        this.logger.debug(this, 'LoginComponent - login - oauth2');
+        await this.authentication.oauthRedirect(this.selectedConfigProvider.name);
+        return;
+      } else if (this.selectedConfigProvider.customAuthFlow) {
+        throw new Error('Method not valid for a custom auth flow.');
+      }
+    }
+
+    setTimeout(() => (overlayRef = this.busyService.show()));
+    try {
+      await this.authentication.login(this.loginData);
+    } finally {
+      this.logger.debug(this, 'LoginComponent - login - attempt completed');
+      setTimeout(() => this.busyService.hide(overlayRef));
+    }
+
+    return Promise.resolve();
   }
 
   public async ngOnInit(): Promise<void> {
@@ -172,6 +210,20 @@ export class LoginComponent implements OnInit, OnDestroy, AfterViewChecked {
 
     this.initCustomAuthFlowView(this.selectedConfigProvider);
     this.splash.close();
+
+    this.route.queryParams.subscribe(async(params) => {
+      const loginMethod = params['loginMethod'];
+      const user = params['user'];
+      const password = params['password'];
+
+      if (loginMethod && user && password && (loginMethod === 'RoleBasedPerson' || loginMethod === 'Person' || loginMethod === 'DynamicPerson')
+        && this.configurationProviders && this.configurationProviders.length > 0) {
+        const configProvider = this.configurationProviders.find(x => x.name === loginMethod);
+        if (configProvider) {
+          await this.login(loginMethod, user, password);
+        }
+      }
+    });
   }
 
   public ngOnDestroy(): void {

@@ -118,6 +118,7 @@ export { PasswordDashboardComponent } from './lib/password/dashboard.component';
 export { PasscodeLoginModule } from './lib/password/passcode-login/passcode-login.module';
 export { PasswordQueryComponent } from './lib/password/password-query.component';
 export { PasswordResetComponent } from './lib/password/password-reset.component';
+export { DashboardPwEssecComponent } from './lib/password/dashboard-pw-essec/dashboard-pw-essec.component';
 export { PasswordModule } from './lib/password/password.module';
 export { PasswordService } from './lib/password/password.service';
 export { QaLoginModule } from './lib/password/qa-login/qa-login.module';
