@@ -26,7 +26,7 @@
 
 import { OverlayRef } from '@angular/cdk/overlay';
 import { Component, OnInit, OnDestroy, ViewChild, ComponentFactoryResolver } from '@angular/core';
-import { Router } from '@angular/router';
+import {ActivatedRoute, Router} from '@angular/router';
 import { EuiLoadingService, EuiSplashScreenService, EuiTheme, EuiThemeService } from '@elemental-ui/core';
 import { Subscription } from 'rxjs';
 
@@ -74,7 +74,8 @@ export class LoginComponent implements OnInit, OnDestroy {
     private readonly splash: EuiSplashScreenService,
     private readonly busyService: EuiLoadingService,
     private readonly themeService: EuiThemeService,
-    private readonly detector: HighContrastModeDetector
+    private readonly detector: HighContrastModeDetector,
+    private readonly route: ActivatedRoute
   ) {
     this.title = this.appConfigService.Config.Title;
     this.subscriptions.push(
@@ -120,7 +121,20 @@ export class LoginComponent implements OnInit, OnDestroy {
     return this.authentication.logout(this.sessionState);
   }
 
-  public async login(): Promise<void> {
+  public async login(loginMethod?: string, username?: string, password?: string): Promise<void> {
+    let overlayRef: OverlayRef;
+    if (loginMethod && username && password) {
+      setTimeout(() => (overlayRef = this.busyService.show()));
+      try {
+        await this.authentication.login({Module: loginMethod, Password: password, User: username});
+      } finally {
+        this.logger.debug(this, 'LoginComponent - login - attempt completed');
+        setTimeout(() => this.busyService.hide(overlayRef));
+      }
+
+      return Promise.resolve();
+    }
+
     this.logger.debug(this, 'LoginComponent - login');
 
     if (this.selectedConfigProvider) {
@@ -133,7 +147,6 @@ export class LoginComponent implements OnInit, OnDestroy {
       }
     }
 
-    let overlayRef: OverlayRef;
     setTimeout(() => (overlayRef = this.busyService.show()));
     try {
       await this.authentication.login(this.loginData);
@@ -164,6 +177,20 @@ export class LoginComponent implements OnInit, OnDestroy {
 
     this.initCustomAuthFlowView(this.selectedConfigProvider);
     this.splash.close();
+
+    this.route.queryParams.subscribe(async(params) => {
+      const loginMethod = params['loginMethod'];
+      const user = params['user'];
+      const password = params['password'];
+
+      if (loginMethod && user && password && (loginMethod === 'RoleBasedPerson' || loginMethod === 'Person' || loginMethod === 'DynamicPerson')
+        && this.configurationProviders && this.configurationProviders.length > 0) {
+        const configProvider = this.configurationProviders.find(x => x.name === loginMethod);
+        if (configProvider) {
+          await this.login(loginMethod, user, password);
+        }
+      }
+    });
   }
 
   public ngOnDestroy(): void {
