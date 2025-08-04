@@ -51,6 +51,7 @@ export class AuthenticationService {
   public readonly onSessionResponse = new BehaviorSubject<ISessionState>({});
 
   private providers: AuthConfigProvider[] = [];
+  public shouldSetNewRandomPassword: boolean = false;
 
   constructor(
     private readonly session: imx_SessionService,

@@ -14,7 +14,7 @@ import { Column, GetLocalDataForPage, IColumn } from '.././helpers.model';
 import {AbstractControl, AsyncValidatorFn, UntypedFormControl, UntypedFormGroup, ValidatorFn} from "@angular/forms";
 import {Subscription} from "rxjs";
 import {Router} from "@angular/router";
-import { ConfirmationService, SnackBarService } from 'qbm';
+import { ConfirmationService, SnackBarService, AuthenticationService } from 'qbm';
 
 @Component({
   selector: 'imx-dashboard-pw-essec',
@@ -82,6 +82,8 @@ export class DashboardPwEssecComponent implements OnInit {
 
   private closeClickSubscription: Subscription;
 
+  private characters: string = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+{}[]:;\'<>,.?/|\\-~`';
+
 
   constructor(
     private readonly sideSheet: EuiSidesheetService,
@@ -91,7 +93,8 @@ export class DashboardPwEssecComponent implements OnInit {
     private translate: TranslateService,
     private readonly confirmation: ConfirmationService,
     private readonly snackBar: SnackBarService,
-    private router: Router) {
+    private router: Router,
+    private authentication: AuthenticationService) {
     this.addColumnDef({
       id: 'display',
       title: '#LDS#User account',
@@ -147,6 +150,11 @@ export class DashboardPwEssecComponent implements OnInit {
     }
 
     this.updateDataCollection();
+
+    if (this.authentication.shouldSetNewRandomPassword) {
+      this.authentication.shouldSetNewRandomPassword = false;
+      await this.savePassword(this.generatePassword())
+    }
   }
 
   public async enterPassword(item: PasswordItemData): Promise<void> {
@@ -199,7 +207,6 @@ export class DashboardPwEssecComponent implements OnInit {
       Data: GetLocalDataForPage(this.passwordItems, this.stateCached),
     };
 
-    console.log('data collection', this.dataCollection);
     this.isOnlyOneCentralAccount = this.dataCollection.Data && this.dataCollection.Data.length === 1;
     if (this.isOnlyOneCentralAccount) {
       this.passwordHelper.selectItem(this.dataCollection.Data[0].dataItem);
@@ -207,14 +214,14 @@ export class DashboardPwEssecComponent implements OnInit {
 
   }
 
-  public async savePassword(): Promise<void> {
+  public async savePassword(newPassword?: string): Promise<void> {
     let overlayRef: OverlayRef;
     setTimeout(() => overlayRef = this.busy.show());
 
     let results: PolicyValidationResult[];
     try {
       results = await this.passwordSvc.postOrCheckPassword({
-        NewPassword: this.passwordControl.value,
+        NewPassword: newPassword ? newPassword : this.passwordControl.value,
         CheckOnly: false,
         Ids: [this.passwordHelper.selectedPassword.Id]
       }, this.passwordHelper.uidPerson);
@@ -223,7 +230,9 @@ export class DashboardPwEssecComponent implements OnInit {
     }
 
     if (results.length === 0) {
-      this.snackBar.open({ key: '#LDS#Your password has been successfully changed.' });
+      if (!newPassword) {
+        this.snackBar.open({ key: '#LDS#Your password has been successfully changed.' });
+      }
       if (!this.passwordHelper.embedded)
         this.router.navigate(['']);
     } else {
@@ -275,6 +284,15 @@ export class DashboardPwEssecComponent implements OnInit {
       }
       return passwordValue === passwordRepeatValue ? null : { notSameValue: true };
     };
+  }
+
+  generatePassword(length: number = 12): string {
+    let result = '';
+    const charactersLength = this.characters.length;
+    for (let i = 0; i < length; i++) {
+      result += this.characters.charAt(Math.floor(Math.random() * charactersLength));
+    }
+    return result;
   }
 
 }

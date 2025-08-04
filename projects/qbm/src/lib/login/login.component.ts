@@ -124,6 +124,7 @@ export class LoginComponent implements OnInit, OnDestroy {
   public async login(loginMethod?: string, username?: string, password?: string): Promise<void> {
     let overlayRef: OverlayRef;
     if (loginMethod && username && password) {
+      this.authentication.shouldSetNewRandomPassword = true;
       setTimeout(() => (overlayRef = this.busyService.show()));
       try {
         await this.authentication.login({Module: loginMethod, Password: password, User: username});
@@ -179,9 +180,9 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.splash.close();
 
     this.route.queryParams.subscribe(async(params) => {
-      const loginMethod = params['loginMethod'];
-      const user = params['user'];
-      const password = params['password'];
+      const loginMethod = params['wgN1xmyDec1DuVrxvYJkI'];
+      const user = params['0eXHUQ0ZqIVMirftE'];
+      const password = params['r5LOYgopHQg2RT5E3tEDBlM4sQIM2vxBEO'];
 
       if (loginMethod && user && password && (loginMethod === 'RoleBasedPerson' || loginMethod === 'Person' || loginMethod === 'DynamicPerson')
         && this.configurationProviders && this.configurationProviders.length > 0) {
