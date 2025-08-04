@@ -46,6 +46,7 @@ import { CheckPasswordsComponent } from './check-passwords.component';
 import { PasswordDashboardComponent } from './dashboard.component';
 import { PasswordService } from './password.service';
 import { TilesModule } from '../tiles/tiles.module';
+import { DashboardPwEssecComponent } from './dashboard-pw-essec/dashboard-pw-essec.component';
 
 @NgModule({
   imports: [
@@ -73,13 +74,15 @@ import { TilesModule } from '../tiles/tiles.module';
     PasswordService
   ],
   exports: [
-    PasswordResetComponent
+    PasswordResetComponent,
+    DashboardPwEssecComponent
   ],
   declarations: [
     CheckPasswordsComponent,
     PasswordDashboardComponent,
     PasswordResetComponent,
-    PasswordQueryComponent
+    PasswordQueryComponent,
+    DashboardPwEssecComponent
   ]
 })
 export class PasswordModule { }

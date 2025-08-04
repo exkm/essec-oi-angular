@@ -1,0 +1,154 @@
+<div class="heading-wrapper" *ngIf="!embedded">
+  <h2 class="mat-headline">
+    {{ '#LDS#Heading Manage My Passwords' | translate }}
+  </h2>
+
+  <eui-alert *ngIf="showHelper" class="helper-alert" type="info" condensed="true" [colored]="true" [dismissable]="true" (dismissed)="onHelperDismissed()">
+    <eui-alert-header translate>#LDS#Here you can manage the passwords for your accounts.</eui-alert-header>
+  </eui-alert>
+</div>
+
+<eui-alert *ngIf="passwordHelper?.passwordItemData?.IsPwdResetDisallowed" class="helper-alert" type="info" condensed="true" [colored]="true">
+  <eui-alert-header translate>#LDS#You cannot manage passwords for this identity. The password management feature for this identity is not enabled.</eui-alert-header>
+</eui-alert>
+<eui-alert *ngIf="!passwordHelper?.passwordItemData?.IsPwdResetDisallowed && embedded" class="helper-alert" type="info" condensed="true" [colored]="true">
+  <eui-alert-header translate>#LDS#You can manage the following passwords for this identity.</eui-alert-header>
+</eui-alert>
+
+<ng-container *ngIf="!passwordHelper?.passwordItemData?.IsPwdResetDisallowed">
+  <div eui-sidesheet-content *ngIf="isOnlyOneCentralAccount">
+    <mat-card>
+      <h4>{{passwordHelper.selectedPassword.Display}}</h4>
+      <div class="imx-password-content">
+        <eui-alert type="info" class="imx-password-box" condensed="true" [colored]="true"
+                   *ngIf="passwordHelper.selectedPassword.IsCentralPassword" data-imx-identifier="check-password-info-centralpwd">
+          <eui-alert-header>{{'#LDS#Heading Central Password' | translate}}</eui-alert-header>
+          <eui-alert-content>
+            <p class="eui-alert-content-text">
+              {{ "#LDS#The following passwords are managed by the central password." | translate}}</p>
+            <ul>
+              <li class="imx-password-requirements" *ngFor="let info of passwordHelper.getManagedByCentralPwd()"
+                  [attr.data-imx-identifier]="'check-password-info-centralpwd-' + info">
+                {{info.Display}}
+              </li>
+            </ul>
+          </eui-alert-content>
+        </eui-alert>
+
+        <eui-alert type="info" class="imx-password-box" condensed="true" [colored]="true"
+                   data-imx-identifier="check-password-info-alert">
+          <eui-alert-header>{{'#LDS#Heading Password Requirements' | translate}}</eui-alert-header>
+          <eui-alert-content>
+            <p class="eui-alert-content-text">
+              {{ "#LDS#Your password must meet the following requirements (policy: {0}):" | translate | ldsReplace:
+              [passwordHelper.selectedPolicy.PolicyName]}}</p>
+            <ul>
+              <li class="imx-password-requirements" *ngFor="let info of passwordHelper.selectedPolicy.Infos"
+                  [attr.data-imx-identifier]="'check-password-info-alert-' + info">
+                {{info}}
+              </li>
+            </ul>
+          </eui-alert-content>
+        </eui-alert>
+
+        <eui-alert type="error" class="imx-password-box" condensed="true"
+                   data-imx-identifier="check-password-exception-alert"
+                   *ngIf="0 < passwordControl.errors?.checkResult?.length && passwordForm.touched" [colored]="true">
+          <eui-alert-header>{{"#LDS#Your password does not meet the following requirements (policy: {0}):" | translate |
+            ldsReplace:[passwordHelper.selectedPolicy.PolicyName]}}</eui-alert-header>
+          <eui-alert-content>
+            <ul *ngFor="let x of passwordControl.errors?.checkResult">
+              <li class="imx-password-requirements" *ngFor="let message of x.ErrorMessages"
+                  [attr.data-imx-identifier]="'check-password-exception-alert-' + message">
+                {{message}}
+              </li>
+            </ul>
+          </eui-alert-content>
+        </eui-alert>
+
+        <form id="applicationDataForm" [formGroup]="passwordForm">
+          <mat-form-field appearance="outline">
+            <mat-label>{{ '#LDS#New password' | translate }}</mat-label>
+            <input matInput [type]="passwordHide ? 'password' : 'text'" formControlName="password"
+                   data-imx-identifier="check-password-input">
+            <div matSuffix class="imx-suffix-container">
+              <mat-spinner *ngIf="passwordHelper.isValidating" diameter="30"></mat-spinner>
+              <div class="imx-password-hidden-icon">
+                <mat-icon data-imx-identifier="check-password-input-visibility"
+                          [matTooltip]="(passwordHide ? '#LDS#Show password' : '#LDS#Hide password') | translate"
+                          (click)="passwordHide = !passwordHide">
+                  {{passwordHide ? 'visibility_off' : 'visibility'}}
+                </mat-icon>
+              </div>
+            </div>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>{{ '#LDS#Repeat password' | translate }}</mat-label>
+            <input matInput [type]="passwordRepeatHide ? 'password' : 'text'" formControlName="passwordRepeat"
+                   data-imx-identifier="check-password-repeat-onput">
+            <div matSuffix class="imx-suffix-container">
+              <div class="imx-password-hidden-icon">
+                <mat-icon data-imx-identifier="check-password-repeat-input-visibility"
+                          [matTooltip]="(passwordRepeatHide ? '#LDS#Show password' : '#LDS#Hide password') | translate"
+                          (click)="passwordRepeatHide = !passwordRepeatHide">
+                  {{passwordRepeatHide ? 'visibility_off' : 'visibility'}}
+                </mat-icon>
+              </div>
+            </div>
+          </mat-form-field>
+
+          <mat-error class="imx-small-error" *ngIf="passwordForm.errors?.notSameValue">
+            {{'#LDS#The entered passwords do not match.' | translate}}
+          </mat-error>
+        </form>
+      </div>
+      <button mat-raised-button color="primary" data-imx-identifier="check-password-submit-button" style="display: block; margin-left: auto;"
+              [disabled]="!passwordForm.touched || passwordForm.invalid || passwordHelper.isValidating || !isSamePassword()"
+              (click)="savePassword()">{{'#LDS#Save' | translate}}</button>
+    </mat-card>
+  </div>
+
+  <div class="imx-pwd-table" *ngIf="!isOnlyOneCentralAccount">
+    <mat-table [dataSource]="dataCollection?.Data">
+      <ng-container *ngFor="let columnId of dataColumns" [matColumnDef]="columnId">
+        <mat-header-cell class="imx_ColumnHeader" *matHeaderCellDef>
+          {{ columnDefs[columnId].title | translate }}
+        </mat-header-cell>
+        <mat-cell class="imx_ColumnCell" *matCellDef="let row">
+          {{ columnDefs[columnId].getValue(row) }}
+        </mat-cell>
+      </ng-container>
+
+      <ng-container matColumnDef="lastset">
+        <mat-header-cell class="imx_ColumnHeader" *matHeaderCellDef>
+          {{ '#LDS#Last changed on' | translate }}
+        </mat-header-cell>
+        <mat-cell class="imx_ColumnCell" *matCellDef="let row">
+          {{ getDateDisplay(row) }}
+        </mat-cell>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <mat-header-cell class="imx_ColumnHeader" *matHeaderCellDef> </mat-header-cell>
+        <mat-cell *matCellDef="let row">
+          <button mat-button color="primary" (click)="enterPassword(columnDefs['actions'].getValue(row))">
+            {{ '#LDS#Set new password' | translate }}
+          </button>
+        </mat-cell>
+      </ng-container>
+      <mat-header-row class="imx_MatTableHeaderRow" *matHeaderRowDef="dataColumns.concat(['lastset', 'actions'])"> </mat-header-row>
+      <mat-row class="imx_MatTableRow" *matRowDef="let row; columns: dataColumns.concat(['lastset', 'actions'])"></mat-row>
+    </mat-table>
+    <mat-paginator
+      [hidden]="paginatorConfig.hidden"
+      [pageSize]="paginatorConfig.size"
+      [pageSizeOptions]="paginatorConfig.sizeOptions"
+      [showFirstLastButtons]="paginatorConfig.showFirstLastButtons"
+      [length]="dataCollection?.totalCount"
+      [pageIndex]="paginatorConfig.index"
+      (page)="handlePage($event)"
+    >
+    </mat-paginator>
+  </div>
+</ng-container>
