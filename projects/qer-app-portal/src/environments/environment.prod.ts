@@ -30,3 +30,5 @@ export const environment = {
   appName: 'qer-app-portal',
   appVersion: '1.0.0'
 };
+
+// clientUrl leer lassen für produktiv, damit die Applikation über localhost, IP und domain name erreichbar ist
