@@ -24,11 +24,11 @@
  *
  */
 
-import packageJson from '../../package.json';
-
 export const environment = {
   production: true,
   clientUrl: '',
   appName: packageJson.name,
   appVersion: packageJson.version,
 };
+
+// clientUrl leer lassen für produktiv, damit die Applikation über localhost, IP und domain name erreichbar ist
