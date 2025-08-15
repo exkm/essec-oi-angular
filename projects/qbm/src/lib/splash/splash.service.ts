@@ -34,8 +34,8 @@ import { EuiSplashScreenConfig, EuiSplashScreenOptions, EuiSplashScreenService }
 export class SplashService {
 
   private defaultOptions: EuiSplashScreenConfig = {
-    applicationName: 'One Identity Manager',
-    icon: 'oi-horizontal',
+    applicationName: 'ESSEC Business School',
+    icon: '',
     showSpinner: true,
     message: 'Loading...'
   };
