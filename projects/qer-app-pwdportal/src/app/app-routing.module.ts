@@ -27,7 +27,7 @@
 import { InjectionToken, NgModule } from '@angular/core';
 import { Routes, RouterModule, ActivatedRouteSnapshot } from '@angular/router';
 import { AuthenticationGuardService, LoginComponent, RouteGuardService } from 'qbm';
-import { PasswordDashboardComponent, PasswordResetComponent, PasswordQuestionsComponent, DashboardPwEssecComponent } from 'qer';
+import { PasswordDashboardComponent, PasswordResetComponent, PasswordQuestionsComponent, DashboardPwEssecComponent, PwResetRequestComponent } from 'qer';
 
 const externalUrlProvider = new InjectionToken('externalUrlRedirectResolver');
 
@@ -56,7 +56,13 @@ const routes: Routes = [
     canActivate: [RouteGuardService],
     resolve: [RouteGuardService]
   },
-  { path: '**', redirectTo: 'dashboard' }
+  {
+    path: 'pw-reset-request',
+    component: PwResetRequestComponent,
+    canActivate: [AuthenticationGuardService],
+    resolve: [RouteGuardService],
+  },
+  { path: '**', redirectTo: 'dashboard' },
 ];
 
 @NgModule({

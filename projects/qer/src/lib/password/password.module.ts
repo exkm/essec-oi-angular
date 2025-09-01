@@ -39,7 +39,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatIconModule } from '@angular/material/icon';
 
-import { LdsReplaceModule, TileModule, ConfirmationModule } from 'qbm';
+import { LdsReplaceModule, TileModule, ConfirmationModule, ExtModule, QbmModule, UserMessageModule } from 'qbm';
 import { PasswordQueryComponent } from './password-query.component';
 import { PasswordResetComponent } from './password-reset.component';
 import { CheckPasswordsComponent } from './check-passwords.component';
@@ -47,6 +47,7 @@ import { PasswordDashboardComponent } from './dashboard.component';
 import { PasswordService } from './password.service';
 import { TilesModule } from '../tiles/tiles.module';
 import { DashboardPwEssecComponent } from './dashboard-pw-essec/dashboard-pw-essec.component';
+import { PwResetRequestComponent } from './pw-reset-request/pw-reset-request.component';
 
 @NgModule({
   imports: [
@@ -68,21 +69,27 @@ import { DashboardPwEssecComponent } from './dashboard-pw-essec/dashboard-pw-ess
     RouterModule,
     TilesModule,
     TileModule,
-    ReactiveFormsModule
+    ReactiveFormsModule,
+    ExtModule,
+    QbmModule,
+    UserMessageModule,
+    UserMessageModule
   ],
   providers: [
     PasswordService
   ],
   exports: [
     PasswordResetComponent,
-    DashboardPwEssecComponent
+    DashboardPwEssecComponent,
+    PwResetRequestComponent
   ],
   declarations: [
     CheckPasswordsComponent,
     PasswordDashboardComponent,
     PasswordResetComponent,
     PasswordQueryComponent,
-    DashboardPwEssecComponent
+    DashboardPwEssecComponent,
+    PwResetRequestComponent
   ]
 })
 export class PasswordModule { }

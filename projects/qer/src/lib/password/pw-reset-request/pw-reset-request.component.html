@@ -1,0 +1,30 @@
+<div class="imx-loginPage">
+  <div class="imx-loginFormcontainer">
+    <div *ngIf="!logoUrl">
+      <eui-logo [size]="72"></eui-logo>
+    </div>
+    <div *ngIf="logoUrl">
+      <img class="custom-logo" [src]="logoUrl" [style.width]="logoUrl.endsWith('.svg') ? '300px' : ''" alt="logo of the company" />
+    </div>
+    <h1 data-imx-identifier="product-name-title">
+      Passwort zurücksetzen
+    </h1>
+    <imx-usermessage class="usermessage" panelClass="imx-small-message"></imx-usermessage>
+    <div class="imx-loginButtonpanel">
+      <div class="imx-loginInput">
+        <input
+          data-imx-identifier="pw-reset-request-central-account-input"
+          placeholder="Benutzername"
+          [(ngModel)]="username"
+          (keyup.enter)="resetPassword()"
+          class="imx-login-input"
+        />
+      </div>
+      <button [disabled]="!username" data-imx-identifier="login-button-submit" mat-raised-button type="button" class="imx-button" (click)="resetPassword()">
+        E-Mail senden
+      </button>
+    </div>
+
+  </div>
+</div>
+<div class="imx-loginFooter">{{ product.name }}</div>

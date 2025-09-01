@@ -28,14 +28,18 @@ import { Injectable } from '@angular/core';
 
 import { PasswordData, PasswordItemsData, PasswordresetPasswordquestions, PolicyValidationResult } from 'imx-api-qer';
 import { QerApiService } from '../qer-api-client.service';
+import {PersonService} from '../person/person.service';
+import {TimeZoneInfo} from "imx-qbm-dbts";
 
 @Injectable({
   providedIn: 'root'
 })
 export class PasswordService {
+  private numb: number = 0;
 
   constructor(
-    private readonly qerApiService: QerApiService
+    private readonly qerApiService: QerApiService,
+    private readonly personService: PersonService,
   ) { }
 
   public async getPasswordItems(uidPerson?: string): Promise<PasswordItemsData> {
@@ -54,6 +58,28 @@ export class PasswordService {
   // ToDo later: CollectionLoadParameters anbinden oder sinnvolle max-Zahl wählen (je nachdem, was dann die User Story sagt)
   public async getQuestions(): Promise<PasswordresetPasswordquestions[]> {
     return (await this.qerApiService.typedClient.PasswordresetPasswordquestions.Get()).Data;
+  }
+
+
+  public async sendPwReset(keys: string[]): Promise<void> {
+    this.numb++;
+    console.log('numb', this.numb);
+    return;
+    const masterData = await this.personService.getMasterdataInteractive(keys[0]);
+    const data = {
+      Keys: keys,
+      Data: [
+        {
+          Name: 'CustomProperty01',
+          Value: 'TRUE' + this.numb,
+        }
+      ],
+      Commit: true,
+      Reload: true,
+      State: masterData.Data[0].InteractiveEntityStateData.State,
+      EntityId: masterData.Data[0].InteractiveEntityStateData.EntityId,
+    };
+    await this.qerApiService.client.portal_person_masterdata_interactive_put(data);
   }
 
 }

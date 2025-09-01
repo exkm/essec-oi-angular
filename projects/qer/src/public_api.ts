@@ -112,6 +112,7 @@ export { PasscodeLoginModule } from './lib/password/passcode-login/passcode-logi
 export { PasswordQueryComponent } from './lib/password/password-query.component';
 export { PasswordResetComponent } from './lib/password/password-reset.component';
 export { DashboardPwEssecComponent } from './lib/password/dashboard-pw-essec/dashboard-pw-essec.component';
+export { PwResetRequestComponent } from './lib/password/pw-reset-request/pw-reset-request.component';
 export { PasswordModule } from './lib/password/password.module';
 export { QaLoginModule } from './lib/password/qa-login/qa-login.module';
 export { PersonService } from './lib/person/person.service';
