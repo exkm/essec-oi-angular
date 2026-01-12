@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,25 +26,23 @@
 
 import { Injectable } from '@angular/core';
 
-import { PortalShopServiceitems, RequestableProductForPerson, ServiceItemsExtendedData } from 'imx-api-qer';
+import { PortalShopServiceitems, RequestableProductForPerson, ServiceItemsExtendedData } from '@imx-modules/imx-api-qer';
 import {
   CollectionLoadParameters,
+  CompareOperator,
+  DataModel,
+  EntitySchema,
   ExtendedTypedEntityCollection,
   FilterType,
-  CompareOperator,
-  ValueStruct,
   TypedEntity,
-  EntitySchema,
-  DataModel,
-} from 'imx-qbm-dbts';
+  ValueStruct,
+} from '@imx-modules/imx-qbm-dbts';
 import { QerApiService } from '../qer-api-client.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ServiceItemsService {
-  public abortController = new AbortController();
-
   constructor(private readonly qerClient: QerApiService) {}
 
   public get PortalShopServiceItemsSchema(): EntitySchema {
@@ -59,12 +57,12 @@ export class ServiceItemsService {
       UID_AccProductParent?: string;
       UID_PersonReference?: string;
       UID_PersonPeerGroup?: string;
-    }
+    },
   ): Promise<ExtendedTypedEntityCollection<PortalShopServiceitems, ServiceItemsExtendedData>> {
-    return this.qerClient.typedClient.PortalShopServiceitems.Get(parameters, { signal: this.abortController.signal });
+    return this.qerClient.typedClient.PortalShopServiceitems.Get(parameters);
   }
 
-  public async getServiceItem(serviceItemUid: string, isSkippable?: boolean): Promise<PortalShopServiceitems> {
+  public async getServiceItem(serviceItemUid: string, isSkippable?: boolean): Promise<PortalShopServiceitems | undefined> {
     const serviceItemCollection = await this.get({
       IncludeChildCategories: false,
       filter: [
@@ -79,7 +77,7 @@ export class ServiceItemsService {
 
     if (serviceItemCollection == null || serviceItemCollection.Data == null || serviceItemCollection.Data.length === 0) {
       if (isSkippable) {
-        return null;
+        return undefined;
       }
       throw new Error('getServiceItem - service item not found');
     }
@@ -96,7 +94,7 @@ export class ServiceItemsService {
     recipients: ValueStruct<string>[],
     additionalArgs?: {
       uidITShopOrg?: string;
-    }
+    },
   ): RequestableProductForPerson[] {
     return serviceItems
       .map((serviceItem) => {
@@ -137,11 +135,6 @@ export class ServiceItemsService {
         await this.setServiceCategory(remove);
       }
     }
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 
   private async setServiceCategory(serviceItems: TypedEntity[], serviceCategoryUid?: string): Promise<void> {

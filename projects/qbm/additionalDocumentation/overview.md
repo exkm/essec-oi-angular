@@ -1,7 +1,7 @@
-# Library Overview
+# Library overview
 
-- [Administration](library-overview/administration.html)
-- [Properties of an Object](library-overview/property-handling.html)
-- [Data Sets](library-overview/data-sets.html)
-- [Messages and Translation](library-overview/messages.html)
-- [Other Reusable Components and Services](library-overview/other-reusable-components.html)
+- [Administration](./admin.md)
+- [Properties of an object](./properties.md)
+- [Data sets](./datasets.md)
+- [Messages and translation](./messages.md)
+- [Other reusable components and services](./other.md)

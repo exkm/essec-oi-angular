@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,59 +24,56 @@
  *
  */
 
-import { OverlayRef } from '@angular/cdk/overlay';
 import { Component, Input, OnInit } from '@angular/core';
 import { EuiLoadingService, EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
+import { PortalAttestationRun, RunStatisticsConfig, V2ApiClientMethodFactory } from '@imx-modules/imx-api-att';
 import {
   CollectionLoadParameters,
   CompareOperator,
   DataModel,
   EntityCollectionData,
   EntitySchema,
-  FilterData,
   FilterType,
   MethodDefinition,
   MethodDescriptor,
-} from 'imx-qbm-dbts';
-import { PortalAttestationRun, RunStatisticsConfig, V2ApiClientMethodFactory } from 'imx-api-att';
+  TypedEntityCollectionData,
+} from '@imx-modules/imx-qbm-dbts';
 import {
+  calculateSidesheetWidth,
   DataSourceToolbarExportMethod,
   DataSourceToolbarFilter,
-  DataSourceToolbarGroupData,
-  DataSourceToolbarSettings,
   DataSourceToolbarViewConfig,
-  DataTableGroupedData,
+  DataViewInitParameters,
+  DataViewSource,
   SettingsService,
 } from 'qbm';
-import { createGroupData } from '../../datamodel/datamodel-helper';
+
+import { ViewConfigData } from '@imx-modules/imx-api-qer';
+import { ViewConfigService } from 'qer';
+import { PermissionsService } from '../../admin/permissions.service';
+import { ApiService } from '../../api.service';
+import { AttestationFeatureGuardService } from '../../attestation-feature-guard.service';
 import { RunSidesheetComponent } from '../run-sidesheet.component';
 import { RunsService } from '../runs.service';
-import { PermissionsService } from '../../admin/permissions.service';
-import { ViewConfigData } from 'imx-api-qer';
-import { ViewConfigService } from 'qer';
 
 @Component({
   selector: 'imx-runs-grid',
   templateUrl: './runs-grid.component.html',
   styleUrls: ['./runs-grid.component.scss'],
+  providers: [DataViewSource],
 })
 export class RunsGridComponent implements OnInit {
-  /**
-   * Settings needed by the DataSourceToolbarComponent
-   */
-  public dstSettings: DataSourceToolbarSettings;
   public readonly categoryBadgeColor = {
-    Bad: 'red',
-    Mediocre: 'orange',
-    Good: 'white',
+    Bad: 'warn',
+    Mediocre: 'accent',
+    Good: 'primary',
   };
 
   public entitySchema: EntitySchema;
   @Input() public uidAttestationPolicy;
 
-  public groupedData: { [key: string]: DataTableGroupedData } = {};
   public attestationRunConfig: RunStatisticsConfig | undefined;
 
   public canSeeAttestationPolicies: boolean;
@@ -86,149 +83,113 @@ export class RunsGridComponent implements OnInit {
   private runs: PortalAttestationRun[];
 
   private filterOptions: DataSourceToolbarFilter[] | undefined = [];
-  private groupData: DataSourceToolbarGroupData;
-  /**
-   * Page size, start index, search and filtering options etc.
-   */
-  private navigationState: CollectionLoadParameters;
-  private readonly orderBy = 'PolicyProcessed desc';
-
-  private filter: { filter: FilterData[] };
   private dataModel: DataModel;
   private viewConfig: DataSourceToolbarViewConfig;
   private viewConfigPath = 'attestation/run';
 
   constructor(
     private runsService: RunsService,
+    private readonly attFeatureService: AttestationFeatureGuardService,
     private viewConfigService: ViewConfigService,
     private busyService: EuiLoadingService,
     private sideSheet: EuiSidesheetService,
+    private readonly attService: ApiService,
     private readonly settingsService: SettingsService,
     private readonly permissions: PermissionsService,
-    private translate: TranslateService
+    private translate: TranslateService,
+    public dataSource: DataViewSource<PortalAttestationRun>,
   ) {
-    this.entitySchema = this.runsService.AttestationRunSchema;
+    this.entitySchema = this.attService.typedClient.PortalAttestationRun.GetSchema();
   }
 
   public async ngOnInit(): Promise<void> {
-    this.filter = {
-      filter:
-        this.uidAttestationPolicy == null
-          ? []
-          : [
-              {
-                CompareOp: CompareOperator.Equal,
-                Type: FilterType.Compare,
-                ColumnName: 'UID_AttestationPolicy',
-                Value1: this.uidAttestationPolicy,
-              },
-            ],
-    };
-    this.navigationState = { ...{ PageSize: this.settingsService.DefaultPageSize, StartIndex: 0 }, ...this.filter };
-    const config = await this.runsService.attestationConfig();
+    const config = await this.attFeatureService.getAttestationConfig();
     this.attestationRunConfig = config.AttestationRunConfig;
     this.progressCalcThreshold = config.ProgressCalculationThreshold;
     this.canSeeAttestationPolicies = await this.permissions.canSeeAttestationPolicies();
 
-    let busyIndicator: OverlayRef;
-    setTimeout(() => (busyIndicator = this.busyService.show()));
+    this.showBusyIndicator();
     try {
       this.dataModel = await this.runsService.getDataModel();
       this.viewConfig = await this.viewConfigService.getInitialDSTExtension(this.dataModel, this.viewConfigPath);
-      // We will check the configs for default state only on init
-      if (!this.viewConfigService.isDefaultConfigSet()) {
-        // If we have no default settings, we have a default
-        this.navigationState.OrderBy = this.orderBy;
-      }
-      this.filterOptions = this.dataModel.Filters;
-      this.groupData = createGroupData(
-        this.dataModel,
-        (parameters) => this.runsService.getGroupInfo({ ...{ PageSize: this.navigationState.PageSize, StartIndex: 0 }, ...parameters }),
-        this.uidAttestationPolicy == null ? [] : ['UID_AttestationPolicy']
-      );
     } finally {
-      setTimeout(() => {
-        this.busyService.hide(busyIndicator);
-      });
+      this.busyService.hide();
     }
 
-    await this.getData(undefined, true);
+    await this.getData();
   }
 
   public async updateConfig(config: ViewConfigData): Promise<void> {
     await this.viewConfigService.putViewConfig(config);
     this.viewConfig = await this.viewConfigService.getDSTExtensionChanges(this.viewConfigPath);
-    this.dstSettings.viewConfig = this.viewConfig;
+    this.dataSource.viewConfig.set(this.viewConfig);
   }
 
   public async deleteConfigById(id: string): Promise<void> {
     await this.viewConfigService.deleteViewConfig(id);
     this.viewConfig = await this.viewConfigService.getDSTExtensionChanges(this.viewConfigPath);
-    this.dstSettings.viewConfig = this.viewConfig;
+    this.dataSource.viewConfig.set(this.viewConfig);
   }
 
-  public async getData(newState?: CollectionLoadParameters, isInitialLoad: boolean = false): Promise<void> {
-    if (newState) {
-      const filter = this.filter.filter.concat(newState.filter ?? []);
-      this.navigationState = { ...newState, filter };
-    }
-
-    let overlayRef: OverlayRef;
-    setTimeout(() => (overlayRef = this.busyService.show()));
-
-    try {
-      const data = isInitialLoad ? { totalCount: 0, Data: [] } : await this.runsService.getAttestationRuns(this.navigationState);
-      if (data) {
-        this.runs = data.Data;
-        this.dstSettings = {
-          displayedColumns: [
-            this.entitySchema.Columns.UID_AttestationPolicy,
-            this.entitySchema.Columns.RunCategory,
-            this.entitySchema.Columns.PolicyProcessed,
-            this.entitySchema.Columns.DueDate,
-            this.entitySchema.Columns.PendingCases,
-            this.entitySchema.Columns.ClosedCases,
-            this.entitySchema.Columns.Progress,
-          ],
-          dataSource: data,
-          entitySchema: this.entitySchema,
-          navigationState: this.navigationState,
-          filters: this.filterOptions,
-          dataModel: this.dataModel,
-          groupData: this.groupData,
-          viewConfig: this.viewConfig,
-          exportMethod: this.getExportMethod(),
-        };
-
-        this.hasPendingAttestations = this.runs?.some((run) => run.PendingCases.value > 0);
-      }
-    } finally {
-      setTimeout(() => this.busyService.hide(overlayRef));
-    }
+  public async getData(): Promise<void> {
+    const displayedColumns = [
+      this.entitySchema.Columns.UID_AttestationPolicy,
+      this.entitySchema.Columns.RunCategory,
+      this.entitySchema.Columns.PolicyProcessed,
+      this.entitySchema.Columns.DueDate,
+      this.entitySchema.Columns.PendingCases,
+      this.entitySchema.Columns.ClosedCases,
+      this.entitySchema.Columns.Progress,
+    ];
+    const dataViewInitParameters: DataViewInitParameters<PortalAttestationRun> = {
+      execute: (params: CollectionLoadParameters, signal: AbortSignal): Promise<TypedEntityCollectionData<PortalAttestationRun>> =>
+        this.attService.typedClient.PortalAttestationRun.Get(
+          {
+            ...params,
+            filter: [
+              ...(params.filter || []),
+              ...(this.uidAttestationPolicy == null
+                ? []
+                : [
+                    {
+                      CompareOp: CompareOperator.Equal,
+                      Type: FilterType.Compare,
+                      ColumnName: 'UID_AttestationPolicy',
+                      Value1: this.uidAttestationPolicy,
+                    },
+                  ]),
+            ],
+          },
+          { signal },
+        ),
+      schema: this.entitySchema,
+      columnsToDisplay: displayedColumns,
+      dataModel: this.dataModel,
+      groupExecute: (column: string, params: CollectionLoadParameters, signal: AbortSignal) => {
+        return this.runsService.getGroupInfo({ ...params, by: column });
+      },
+      exportFunction: this.getExportMethod(),
+      viewConfig: this.viewConfig,
+      highlightEntity: (identity: PortalAttestationRun) => {
+        this.onRunChanged(identity);
+      },
+    };
+    this.dataSource.init(dataViewInitParameters);
   }
 
   public getExportMethod(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = factory.portal_attestation_run_get({ ...this.navigationState, withProperties, PageSize, StartIndex: 0 });
+          method = factory.portal_attestation_run_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
         } else {
-          method = factory.portal_attestation_run_get({ ...this.navigationState, withProperties });
+          method = factory.portal_attestation_run_get({ ...navigationState, withProperties });
         }
         return new MethodDefinition(method);
       },
     };
-  }
-
-  public async onSearch(keywords: string): Promise<void> {
-    this.runsService.abortCall();
-    return this.getData({
-      PageSize: this.navigationState.PageSize,
-      StartIndex: 0,
-      search: keywords,
-    });
   }
 
   public async onRunChanged(run: PortalAttestationRun): Promise<void> {
@@ -237,7 +198,7 @@ export class RunsGridComponent implements OnInit {
         title: await this.translate.get('#LDS#Heading View Attestation Run Details').toPromise(),
         subTitle: run.GetEntity().GetDisplay(),
         padding: '0px',
-        width: 'max(768px, 60%)',
+        width: calculateSidesheetWidth(1000),
         testId: 'runs-grid-view-attestation-run-details',
         data: {
           run: await this.runsService.getSingleRun(run.GetEntity().GetKeys()[0]),
@@ -249,28 +210,7 @@ export class RunsGridComponent implements OnInit {
       })
       .afterClosed()
       .toPromise();
-    await this.getData();
-  }
-
-  public async onGroupingChange(groupInfo: { key: string; isInitial: boolean }): Promise<void> {
-    let overlayRef: OverlayRef;
-    setTimeout(() => (overlayRef = this.busyService.show()));
-
-    try {
-      const groupedData = this.groupedData[groupInfo.key];
-      groupedData.data = groupInfo.isInitial
-        ? { totalCount: 0, Data: [] }
-        : await this.runsService.getAttestationRuns(groupedData.navigationState);
-      groupedData.settings = {
-        displayedColumns: this.dstSettings.displayedColumns,
-        dataModel: this.dstSettings.dataModel,
-        dataSource: groupedData.data,
-        entitySchema: this.dstSettings.entitySchema,
-        navigationState: groupedData.navigationState,
-      };
-    } finally {
-      setTimeout(() => this.busyService.hide(overlayRef));
-    }
+    await this.dataSource.updateState();
   }
 
   public async sendReminderEmail(): Promise<void> {
@@ -279,5 +219,11 @@ export class RunsGridComponent implements OnInit {
 
   public isCompleted(run: PortalAttestationRun): boolean {
     return run.ClosedCases.value + run.PendingCases.value > 0 && run.PendingCases.value === 0;
+  }
+
+  private showBusyIndicator(): void {
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
+    }
   }
 }

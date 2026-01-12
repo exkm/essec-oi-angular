@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,8 +24,9 @@
  *
  */
 
-import { AttCaseDataRead, PortalAttestationApprove } from 'imx-api-att';
-import { IClientProperty, IEntity, IEntityColumn } from 'imx-qbm-dbts';
+import { AttCaseDataRead, PortalAttestationApprove } from '@imx-modules/imx-api-att';
+import { IClientProperty, IEntity, IEntityColumn } from '@imx-modules/imx-qbm-dbts';
+import { ParameterDataContainer } from 'qer';
 import { AttestationCase } from './attestation-case';
 
 describe('AttestationCase', () => {
@@ -65,11 +66,11 @@ describe('AttestationCase', () => {
 
       const approval = new AttestationCase(
         { GetEntity: () => entity } as PortalAttestationApprove,
-        undefined,
-        {} as { index: number } & AttCaseDataRead
+        {} as ParameterDataContainer,
+        {} as { index: number } & AttCaseDataRead,
       );
 
       expect(approval.propertyInfo.length).toEqual(testcase.expected);
-    })
+    }),
   );
 });

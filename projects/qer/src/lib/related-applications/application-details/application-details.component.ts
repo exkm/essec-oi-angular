@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { Component, ElementRef, OnInit, SecurityContext, ViewChild } from '@angular/core';
+import { Component, effect, ElementRef, SecurityContext, viewChild } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ApplicationDialogComponent } from '../application-dialog/application-dialog.component';
@@ -34,14 +34,17 @@ import { ApplicationDialogComponent } from '../application-dialog/application-di
   templateUrl: './application-details.component.html',
   styleUrls: ['./application-details.component.scss'],
 })
-export class ApplicationDetailsComponent implements OnInit {
-  @ViewChild('iFrame') private iFrame: ElementRef;
-  constructor(public sanitizer: DomSanitizer, private dialog: MatDialog) {}
+export class ApplicationDetailsComponent {
+  public showiFrame = history.state.data.DisplayType == 'NR';
+  private iFrame = viewChild.required<ElementRef>('iFrame');
 
-  public ngOnInit(): void {
-    if (history.state.data) {
-      if (history.state.data.DisplayType == 'NR') {
-        this.iFrame.nativeElement.src = this.sanitizer.sanitize(SecurityContext.URL, history.state.data.Url);
+  constructor(
+    public sanitizer: DomSanitizer,
+    private dialog: MatDialog,
+  ) {
+    effect(() => {
+      if (this.showiFrame) {
+        this.iFrame().nativeElement.src = this.sanitizer.sanitize(SecurityContext.URL, history.state.data.Url)!;
       } else {
         const dialogConfig = {
           width: 'min(700px,50%)',
@@ -51,6 +54,6 @@ export class ApplicationDetailsComponent implements OnInit {
         };
         this.dialog.open(ApplicationDialogComponent, dialogConfig);
       }
-    }
+    });
   }
 }

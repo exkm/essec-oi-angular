@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,47 +24,44 @@
  *
  */
 
-import { OverlayRef } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
-import { QerApiService } from '../qer-api-client.service';
 import { EuiLoadingService } from '@elemental-ui/core';
-import { CollectionLoadParameters, DataModel, EntitySchema, ExtendedTypedEntityCollection } from 'imx-qbm-dbts';
-import { PortalCandidatesHardwaretype, PortalDevices } from 'imx-api-qer';
+import { PortalCandidatesHardwaretype, PortalDevices } from '@imx-modules/imx-api-qer';
+import { CollectionLoadParameters, DataModel, EntitySchema, ExtendedTypedEntityCollection } from '@imx-modules/imx-qbm-dbts';
+import { QerApiService } from '../qer-api-client.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class ViewDevicesService {
-  private busyIndicator: OverlayRef;
-  private abortController = new AbortController();
-
-  constructor(private readonly qerClient: QerApiService, private readonly busyService: EuiLoadingService) {}
+  constructor(
+    private readonly qerClient: QerApiService,
+    private readonly busyService: EuiLoadingService,
+  ) {}
 
   public get devicesSchema(): EntitySchema {
     return this.qerClient.typedClient.PortalDevices.GetSchema();
   }
 
-  public get hardwareTypeSchema(): EntitySchema {
-    return this.qerClient.typedClient.PortalCandidatesHardwaretype.GetSchema();
-  }
-
   public handleOpenLoader(): void {
-    if (!this.busyIndicator) {
-      setTimeout(() => (this.busyIndicator = this.busyService.show()));
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
     }
   }
 
   public handleCloseLoader(): void {
-    if (this.busyIndicator) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
-    }
+    this.busyService.hide();
   }
 
-  public async get(parameters: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<PortalDevices, unknown>> {
+  public async get(
+    parameters: CollectionLoadParameters,
+    signal: AbortSignal,
+  ): Promise<ExtendedTypedEntityCollection<PortalDevices, unknown>> {
     return this.qerClient.typedClient.PortalDevices.Get(parameters);
+  }
+
+  public get hardwareTypeSchema(): EntitySchema {
+    return this.qerClient.typedClient.PortalCandidatesHardwaretype.GetSchema();
   }
 
   public async getDataModel(): Promise<DataModel> {
@@ -84,21 +81,12 @@ export class ViewDevicesService {
   }
 
   public async getPortalCandidatesHardwaretype(
-    parameters: CollectionLoadParameters
+    parameters: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<PortalCandidatesHardwaretype, unknown>> {
-    if (parameters?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
-    return await this.qerClient.typedClient.PortalCandidatesHardwaretype.Get(parameters, { signal: this.abortController.signal });
+    return await this.qerClient.typedClient.PortalCandidatesHardwaretype.Get(parameters);
   }
 
   public async getHardwareTypeDataModel(): Promise<DataModel> {
     return this.qerClient.client.portal_candidates_HardwareType_datamodel_get();
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

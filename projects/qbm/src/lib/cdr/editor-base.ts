@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,11 +24,10 @@
  *
  */
 import { Component, ErrorHandler, EventEmitter, OnDestroy } from '@angular/core';
-import { AbstractControl, ValidatorFn, Validators } from '@angular/forms';
+import { AbstractControl, Validators } from '@angular/forms';
 import { Subject, Subscription } from 'rxjs';
 
-import { ValType } from 'imx-qbm-dbts';
-import { ServerError } from '../base/server-error';
+import { ValType } from '@imx-modules/imx-qbm-dbts';
 import { ClassloggerService } from '../classlogger/classlogger.service';
 import { CdrEditor, ValueHasChangedEventArg } from './cdr-editor.interface';
 import { ColumnDependentReference } from './column-dependent-reference.interface';
@@ -71,12 +70,6 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
   public readonly pendingChanged = new EventEmitter<boolean>();
 
   /**
-   * @ignore
-   * Used for the template and displays the last server error, that occured while loading content.
-   */
-  public lastError: ServerError | undefined;
-
-  /**
    * The maximal length a string could have.
    * The value depends on the meta data of the column.
    */
@@ -87,20 +80,16 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
   private readonly subscribers: Subscription[] = [];
   private isWriting = false;
 
-  public constructor(protected readonly logger: ClassloggerService, protected readonly errorHandler?: ErrorHandler) {}
+  public constructor(
+    protected readonly logger: ClassloggerService,
+    protected readonly errorHandler?: ErrorHandler,
+  ) {}
 
   /**
    * Unsubscribes all events, as soon as the component is destroyed.
    */
   public ngOnDestroy(): void {
     this.subscribers.forEach((s) => s.unsubscribe());
-  }
-
-  /**
-   * If an error occured, it returns its message
-   */
-  public get validationErrorMessage(): string {
-    return this.lastError?.toString() || '';
   }
 
   /**
@@ -112,8 +101,6 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
     if (cdref && cdref.column) {
       this.columnContainer.init(cdref);
 
-      this.control.addValidators(EditorBase.hasServerError(this));
-
       this.setControlValue();
 
       this.subscribers.push(this.control.valueChanges.subscribe(async (value) => this.writeValue(value)));
@@ -122,7 +109,7 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
         this.subscribers.push(
           cdref.minlengthSubject.subscribe((elem) => {
             this.setControlValue();
-          })
+          }),
         );
       }
 
@@ -133,38 +120,30 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
             return;
           }
 
-          if (!this.control.hasError('generalError') && this.control.value !== this.columnContainer.value) {
+          if (this.control.value !== this.columnContainer.value) {
             this.logger.trace(
               this,
               `Control (${this.columnContainer.name}) set to new value:`,
               this.columnContainer.value,
-              this.control.value
+              this.control.value,
             );
             this.setControlValue();
           }
           this.valueHasChanged.emit({ value: this.control.value });
-        })
+        }),
       );
 
       this.subscribers.push(
         this.updateRequested.subscribe(() => {
           setTimeout(() => {
             try {
-              if (!this.control.hasError('generalError') && this.control.value !== this.columnContainer.value) {
-                this.logger.trace(
-                  this,
-                  `Control (${this.columnContainer.name}) set to new value:`,
-                  this.columnContainer.value,
-                  this.control.value
-                );
-                this.setControlValue();
-                this.control.updateValueAndValidity({ onlySelf: true, emitEvent: false });
-              }
+              this.setControlValue();
+              this.control.updateValueAndValidity({ onlySelf: true, emitEvent: false });
             } finally {
             }
             this.valueHasChanged.emit({ value: this.control.value });
           });
-        })
+        }),
       );
 
       this.logger.trace(this, 'Control initialized');
@@ -184,9 +163,9 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
       this.columnContainer.type !== ValType.Bool // because bool is always valid
     ) {
       this.logger.debug(this, `A value for column "${this.columnContainer.name}" is required`);
-      this.control.setValidators([Validators.required, EditorBase.hasServerError(this)]);
+      this.control.setValidators([Validators.required]);
     } else {
-      this.control.setValidators(EditorBase.hasServerError(this));
+      this.control.clearValidators();
     }
   }
 
@@ -195,7 +174,7 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
    * @param value the new value
    */
   private async writeValue(value: any): Promise<void> {
-    if (this.control.errors && Object.keys(this.control.errors).some((elem) => elem !== 'generalError')) {
+    if (this.control.errors) {
       this.logger.debug(this, 'writeValue - client validation failed');
       return;
     }
@@ -205,21 +184,22 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
       return;
     }
 
+    const resetValue = this.columnContainer.value;
+
     this.isBusy = true;
-    this.isWriting = true;
     this.pendingChanged.emit(true);
+    this.isWriting = true;
     try {
       this.logger.debug(this, 'writeValue - PutValue...');
       await this.columnContainer.updateValue(value);
-      this.lastError = undefined;
     } catch (e) {
-      this.lastError = e;
-      this.logger.error(this, e);
+      this.errorHandler?.handleError(e);
+      this.control.setValue(resetValue, { emitEvent: true });
     } finally {
       this.isBusy = false;
-      this.isWriting = false;
       this.pendingChanged.emit(false);
-      if (!this.lastError && this.control.value !== this.columnContainer.value) {
+      this.isWriting = false;
+      if (this.control.value !== this.columnContainer.value) {
         this.control.setValue(this.columnContainer.value, { emitEvent: false });
         this.logger.debug(this, 'form control value is set to', this.control.value);
       }
@@ -227,11 +207,5 @@ export abstract class EditorBase<T = any> implements CdrEditor, OnDestroy {
     }
 
     this.valueHasChanged.emit({ value, forceEmit: true });
-  }
-
-  private static hasServerError(base: any): ValidatorFn {
-    return (_: AbstractControl): { [key: string]: boolean } | null => {
-      return !base.lastError ? null : { generalError: true };
-    };
   }
 }

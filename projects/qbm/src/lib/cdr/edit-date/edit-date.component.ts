@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,15 +26,14 @@
 
 import { Component, ErrorHandler, EventEmitter, OnDestroy } from '@angular/core';
 import { UntypedFormControl } from '@angular/forms';
+import moment, { Moment } from 'moment-timezone';
 import { Subject, Subscription } from 'rxjs';
 import { CdrEditor, ValueHasChangedEventArg } from '../cdr-editor.interface';
 import { ColumnDependentReference } from '../column-dependent-reference.interface';
-import moment from 'moment-timezone';
-import { Moment } from 'moment-timezone';
 
-import { EntityColumnContainer } from '../entity-column-container';
+import { DateFormat } from '@imx-modules/imx-qbm-dbts';
 import { ClassloggerService } from '../../classlogger/classlogger.service';
-import { DateFormat } from 'imx-qbm-dbts';
+import { EntityColumnContainer } from '../entity-column-container';
 
 /**
  * Provides a {@link CdrEditor | CDR editor} for editing / viewing date value columns
@@ -73,14 +72,13 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
    */
   public isBusy = false;
 
+  public validateOnlyOnChange: boolean = false;
+
   private readonly subscribers: Subscription[] = [];
   private isWriting = false;
   private previousValue: Moment | undefined;
-  /**
-   * We need to track error states incase external validation scripts are erroring on the current value.
-   * i.e original value is now invalid as too much time has passed while being in the shopping cart
-   */
-  private errorCount = 0;
+
+  private resetValue: Date | undefined;
 
   /**
    * Determines, if a time control should be added.
@@ -92,7 +90,10 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
     return dateFormat === DateFormat.DateTime || dateFormat === DateFormat.UtcDateTime;
   }
 
-  public constructor(private readonly errorHandler: ErrorHandler, private logger: ClassloggerService) {}
+  public constructor(
+    private readonly errorHandler: ErrorHandler,
+    private logger: ClassloggerService,
+  ) {}
 
   /**
    * Unsubscribes all events, after the 'OnDestroy' hook is triggered.
@@ -116,7 +117,7 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
         this.subscribers.push(
           cdref.minlengthSubject.subscribe(() => {
             this.resetControlValue();
-          })
+          }),
         );
       }
 
@@ -126,12 +127,13 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
       this.subscribers.push(
         this.columnContainer.subscribe(() => {
           if (!this.isWriting) {
+            this.resetValue = this.columnContainer.value;
             this.logger.trace(this, 'Control set to new value');
             this.resetControlValue();
             this.valueHasChanged.emit({ value: this.control.value });
             this.control.updateValueAndValidity({ onlySelf: true, emitEvent: true });
           }
-        })
+        }),
       );
 
       this.setValidators();
@@ -147,17 +149,9 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
             }
             this.valueHasChanged.emit({ value: this.control.value });
           });
-        })
+        }),
       );
     }
-  }
-
-
-  /**
-   * Resets the counted errors to 0.
-   */
-  public resetErrorCount(): void{
-    this.errorCount=0;
   }
 
   /**
@@ -177,8 +171,8 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
     this.updateControlValue(value);
   }
 
-  private updateControlValue(value: Moment): void {
-    if (this.control.value !== value) {
+  private updateControlValue(value: Moment | undefined): void {
+    if (!this.control.value?.isSame(value)) {
       this.control.setValue(value, { emitEvent: false });
     }
   }
@@ -187,14 +181,12 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
    * Updates the value for the CDR.
    * @param value The Moment object, that is used as the new value for the control.
    */
-  private async writeValue(value: Moment): Promise<void> {
-    if (this.control.errors || value?.isSame(this.previousValue)) {
+  private async writeValue(value: Moment | undefined): Promise<void> {
+    const resetMoment = this.resetValue ? moment(this.resetValue) : undefined;
+    if (this.control.errors || value?.isSame(resetMoment) || (value === resetMoment && !value)) {
       return;
     }
-    this.previousValue = value;
     const date = value == null ? undefined : value.toDate();
-    const resetDate = this.columnContainer. value ? new Date(this.columnContainer.value) : undefined;
-    const resetMoment =resetDate ? moment(resetDate) : undefined;
 
     if (!this.columnContainer.canEdit || (value && value.isSame(this.columnContainer.value)) || (!value && !this.columnContainer.value)) {
       // if the value is the same, we don't need to update the value
@@ -202,19 +194,19 @@ export class EditDateComponent implements CdrEditor, OnDestroy {
     }
 
     this.logger.debug(this, 'writeValue called with value', date);
-    // Try the api request first, if failed then don't update the control
+
     this.isBusy = true;
     this.isWriting = true;
     try {
       await this.columnContainer.updateValue(date);
       this.updateControlValue(value);
+      this.previousValue = value;
       this.valueHasChanged.emit({ value: this.columnContainer.value, forceEmit: true });
-      this.errorCount = 0;
+      this.resetValue = this.columnContainer.value;
     } catch (error) {
-      this.errorCount += 1;
       this.errorHandler.handleError(error);
       // try to reset, but if we have errors too many times, we break the loop by setting empty
-      this.control?.setValue(this.errorCount < 2 ? resetMoment : undefined, { emitEvent: true });
+      this.control?.setValue(resetMoment, { emitEvent: true });
     } finally {
       this.isBusy = false;
       this.isWriting = false;

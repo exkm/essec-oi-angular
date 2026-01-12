@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,51 +26,60 @@
 
 import {
   ApiRequestOptions,
-  CollectionLoadParameters, DataModel, DisplayColumns, EntitySchema, ExtendedTypedEntityCollection, IClientProperty, TypedEntity
-} from 'imx-qbm-dbts';
-import { DataModelWrapper } from './data-model/data-model-wrapper.interface';
+  CollectionLoadParameters,
+  DataModel,
+  DisplayColumns,
+  EntitySchema,
+  ExtendedTypedEntityCollection,
+  IClientProperty,
+  TypedEntity,
+} from '@imx-modules/imx-qbm-dbts';
+import { ClientPropertyForTableColumns } from './client-property-for-table-columns';
 import { createGroupData } from './data-model/data-model-helper';
+import { DataModelWrapper } from './data-model/data-model-wrapper.interface';
 import { DataSourceToolbarFilter } from './data-source-toolbar-filters.interface';
 import { DataSourceToolbarGroupData } from './data-source-toolbar-groups.interface';
 import { DataSourceToolbarSettings } from './data-source-toolbar-settings';
-import { ClientPropertyForTableColumns } from './client-property-for-table-columns';
-import { DataSourceToolbarExportMethod } from './data-source-toolbar-export-method.interface';
 
 export class DataSourceWrapper<TEntity extends TypedEntity = TypedEntity, TExtendedData = any> {
   public readonly propertyDisplay: IClientProperty;
 
-  public extendedData: TExtendedData;
+  public extendedData: TExtendedData | undefined;
 
   private parameters: CollectionLoadParameters;
   private readonly filterOptions: DataSourceToolbarFilter[];
   private dataModel: DataModel;
-  private readonly groupData: DataSourceToolbarGroupData;  
-  private readonly exportMethod: DataSourceToolbarExportMethod;
+  private readonly groupData: DataSourceToolbarGroupData | undefined;
 
   constructor(
-    private readonly getData: (parameters: CollectionLoadParameters, requestOpts?: ApiRequestOptions, isInitialLoad?: boolean) => Promise<ExtendedTypedEntityCollection<TEntity, TExtendedData>>,
+    private readonly getData: (
+      parameters: CollectionLoadParameters,
+      requestOpts?: ApiRequestOptions,
+    ) => Promise<ExtendedTypedEntityCollection<TEntity, TExtendedData>>,
     private readonly displayedColumns: ClientPropertyForTableColumns[],
     private readonly entitySchema: EntitySchema,
     dataModelWrapper?: DataModelWrapper,
-    private readonly identifier?: string
+    private readonly identifier?: string,
   ) {
     this.propertyDisplay = this.entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME];
 
     if (dataModelWrapper) {
       this.dataModel = dataModelWrapper.dataModel;
-      this.filterOptions = dataModelWrapper.dataModel.Filters;
+      this.filterOptions = dataModelWrapper.dataModel.Filters ?? [];
       this.groupData = this.createGroupData(dataModelWrapper);
-      this.exportMethod = !!dataModelWrapper?.exportMethod ? dataModelWrapper?.exportMethod(this.parameters) : null;
     }
   }
 
-  public async getDstSettings(parameters?: CollectionLoadParameters, requestOpts?: ApiRequestOptions, isInitialLoad: boolean = false ): Promise<DataSourceToolbarSettings> {
+  public async getDstSettings(
+    parameters?: CollectionLoadParameters,
+    requestOpts?: ApiRequestOptions,
+  ): Promise<DataSourceToolbarSettings | undefined> {
     this.parameters = {
       ...this.parameters,
-      ...parameters
+      ...parameters,
     };
 
-    const dataSource = await this.getData(this.parameters, requestOpts, isInitialLoad);
+    const dataSource = await this.getData(this.parameters, requestOpts);
 
     this.extendedData = dataSource?.extendedData;
 
@@ -83,39 +92,47 @@ export class DataSourceWrapper<TEntity extends TypedEntity = TypedEntity, TExten
         filters: this.filterOptions,
         groupData: this.groupData,
         dataModel: this.dataModel,
-        exportMethod: this.exportMethod
       };
     }
 
     return undefined;
   }
 
-  public async getGroupDstSettings(parameters: CollectionLoadParameters, requestOpts?: ApiRequestOptions, isInitial: boolean = false): Promise<DataSourceToolbarSettings> {
+  public async getGroupDstSettings(
+    parameters: CollectionLoadParameters,
+    requestOpts?: ApiRequestOptions,
+  ): Promise<DataSourceToolbarSettings> {
     return {
       displayedColumns: this.displayedColumns,
       dataModel: this.dataModel,
-      dataSource: await this.getData(parameters, requestOpts, isInitial),
+      dataSource: await this.getData(parameters, requestOpts),
       entitySchema: this.entitySchema,
-      navigationState: parameters
+      navigationState: parameters,
     };
   }
 
-  private createGroupData(dataModelWrapper: DataModelWrapper): DataSourceToolbarGroupData {
+  private createGroupData(dataModelWrapper: DataModelWrapper): DataSourceToolbarGroupData | undefined {
     return createGroupData(
       dataModelWrapper.dataModel,
-      parameters => dataModelWrapper.getGroupInfo({
-        ...parameters,
-        ...this.getGroupingFilterOptionParameters(dataModelWrapper.groupingFilterOptions),
-      }),
-      dataModelWrapper.groupingExcludedColumns
+      (parameters) => {
+        if (dataModelWrapper.getGroupInfo) {
+          return dataModelWrapper.getGroupInfo({
+            ...parameters,
+            ...this.getGroupingFilterOptionParameters(dataModelWrapper.groupingFilterOptions ?? []),
+          });
+        }
+        return undefined;
+      },
+      dataModelWrapper.groupingExcludedColumns,
     );
   }
 
   private getGroupingFilterOptionParameters(groupingFilterOptions: string[]): { [parameterName: string]: string } {
     const parameters = {};
 
-    groupingFilterOptions?.forEach(filterOptionName =>
-      parameters[filterOptionName] = this.filterOptions.find(item => item.Name === filterOptionName)?.CurrentValue
+    groupingFilterOptions?.forEach(
+      (filterOptionName) =>
+        (parameters[filterOptionName] = this.filterOptions.find((item) => item.Name === filterOptionName)?.CurrentValue),
     );
 
     return parameters;

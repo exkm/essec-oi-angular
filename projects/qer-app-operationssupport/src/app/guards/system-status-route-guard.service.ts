@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,34 +25,33 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { AppConfigService, RouteGuardService } from 'qbm';
-import { Subscription } from 'rxjs';
 import { FeatureConfigService } from 'qer';
+import { Subscription } from 'rxjs';
 
 @Injectable({
   providedIn: 'root',
 })
-export class SystemStatusRouteGuardService implements CanActivate, OnDestroy {
+export class SystemStatusRouteGuardService implements OnDestroy {
   private onSessionResponse: Subscription;
 
   constructor(
     private readonly appConfig: AppConfigService,
-    private readonly routeGuardService: RouteGuardService,
     private readonly router: Router,
-    private readonly featureService: FeatureConfigService
+    private readonly featureService: FeatureConfigService,
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
       const conf = await this.featureService.getFeatureConfig();
       if (!conf.EnableSystemStatus) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start]);
+        this.router.navigate([this.appConfig.Config.routeConfig?.start]);
       }
       return conf.EnableSystemStatus;
     }
-
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     return false;
   }
 

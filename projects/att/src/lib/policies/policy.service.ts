@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -29,14 +29,14 @@ import { EuiDownloadOptions } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
 import {
-  V2ApiClientMethodFactory,
   ParmData,
   PolicyFilter,
   PolicyStartInput,
   PortalAttestationFilterMatchingobjects,
   PortalAttestationPolicyEdit,
   PortalAttestationPolicyEditInteractive,
-} from 'imx-api-att';
+  V2ApiClientMethodFactory,
+} from '@imx-modules/imx-api-att';
 import {
   CollectionLoadParameters,
   CompareOperator,
@@ -50,20 +50,18 @@ import {
   MethodDefinition,
   MethodDescriptor,
   TypedEntityBuilder,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import { AppConfigService, ClassloggerService, DataSourceToolbarExportMethod, ElementalUiConfigService } from 'qbm';
 import { ApiService } from '../api.service';
+import { AttestationFeatureGuardService } from '../attestation-feature-guard.service';
 import { AttestationPolicy } from './policy-list/attestation-policy';
 import { PolicyLoadParameters } from './policy-list/policy-load-parameters.interface';
 import { PolicyCopyData } from './policy.interface';
-import { AttestationFeatureGuardService } from '../attestation-feature-guard.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PolicyService {
-  public abortController = new AbortController();
-
   private readonly apiClientMethodFactory = new V2ApiClientMethodFactory();
 
   constructor(
@@ -72,7 +70,7 @@ export class PolicyService {
     private readonly elementalUiConfigService: ElementalUiConfigService,
     private readonly translator: TranslateService,
     private readonly config: AppConfigService,
-    private readonly logger: ClassloggerService
+    private readonly logger: ClassloggerService,
   ) {}
 
   public get AttestationMatchingObjectsSchema(): EntitySchema {
@@ -87,26 +85,31 @@ export class PolicyService {
     return this.api.typedClient.PortalAttestationPolicyEditInteractive.GetSchema();
   }
 
-  public async getPolicies(parameters: PolicyLoadParameters): Promise<ExtendedTypedEntityCollection<AttestationPolicy, {}> | undefined> {
-    const collection = await this.api.typedClient.PortalAttestationPolicy.Get(parameters, { signal: this.abortController.signal });
-    if (!collection) {
-      return undefined;
-    }
+  public async getPolicies(
+    parameters: PolicyLoadParameters,
+    signal?: AbortSignal,
+  ): Promise<ExtendedTypedEntityCollection<AttestationPolicy, {}>> {
+    const collection = await this.api.typedClient.PortalAttestationPolicy.Get(parameters, { signal });
     return {
-      tableName: collection?.tableName,
-      totalCount: collection?.totalCount,
-      Data: collection?.Data.map((element, index) => new AttestationPolicy(element.GetEntity())),
+      tableName: collection.tableName,
+      totalCount: collection.totalCount,
+      Data: collection.Data.map((element, index) => new AttestationPolicy(element.GetEntity())),
     };
   }
 
-  public exportPolicies(parameters: PolicyLoadParameters): DataSourceToolbarExportMethod {
+  public exportPolicies(): DataSourceToolbarExportMethod {
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = this.apiClientMethodFactory.portal_attestation_policy_get({ ...parameters, withProperties, PageSize, StartIndex: 0 });
+          method = this.apiClientMethodFactory.portal_attestation_policy_get({
+            ...navigationState,
+            withProperties,
+            PageSize,
+            StartIndex: 0,
+          });
         } else {
-          method = this.apiClientMethodFactory.portal_attestation_policy_get({ ...parameters, withProperties });
+          method = this.apiClientMethodFactory.portal_attestation_policy_get({ ...navigationState, withProperties });
         }
         return new MethodDefinition(method);
       },
@@ -128,7 +131,7 @@ export class PolicyService {
   }
 
   public async getParmData(uidAttestationObject: string): Promise<ParmData[]> {
-    return uidAttestationObject ? (await this.api.client.portal_attestation_filter_model_get(uidAttestationObject)).ParmData : [];
+    return uidAttestationObject ? (await this.api.client.portal_attestation_filter_model_get(uidAttestationObject)).ParmData || [] : [];
   }
 
   public async getFilterCandidates(parameters: CollectionLoadParameters, uidAttestationParm: string): Promise<EntityCollectionData> {
@@ -143,13 +146,13 @@ export class PolicyService {
     uidAttestatation: string,
     uidPickCategory: string,
     policyfilter: PolicyFilter,
-    parameters: CollectionLoadParameters
+    parameters: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<PortalAttestationFilterMatchingobjects, {}>> {
     const data = await this.getObjectsForFilterUntyped(uidAttestatation, uidPickCategory, policyfilter, parameters);
 
     return new TypedEntityBuilder(PortalAttestationFilterMatchingobjects).buildReadWriteEntities(
       data,
-      PortalAttestationFilterMatchingobjects.GetEntitySchema()
+      PortalAttestationFilterMatchingobjects.GetEntitySchema(),
     );
   }
 
@@ -157,7 +160,7 @@ export class PolicyService {
     uidAttestatation: string,
     uidPickCategory: string,
     policyfilter: PolicyFilter,
-    parameters: CollectionLoadParameters
+    parameters: CollectionLoadParameters,
   ): Promise<EntityCollectionData> {
     return this.api.client.portal_attestation_filter_matchingobjects_get(uidAttestatation, {
       uidpickcategory: uidPickCategory,
@@ -244,15 +247,10 @@ export class PolicyService {
     return element.totalCount;
   }
 
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
-  }
-
   private async copyPropertiesFrom(
     entity: PortalAttestationPolicyEdit,
     reference: PortalAttestationPolicyEdit,
-    filter: PolicyFilter
+    filter?: PolicyFilter,
   ): Promise<boolean> {
     let uidPickCategorySkipped = false;
     for (const key in this.api.typedClient.PortalAttestationPolicyEditInteractive.GetSchema().Columns) {

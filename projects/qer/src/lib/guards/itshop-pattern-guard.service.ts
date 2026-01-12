@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,10 +25,10 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { Subscription } from 'rxjs';
 
-import { AppConfigService, RouteGuardService } from 'qbm';
+import { AppConfigService, AuthenticationService, RouteGuardService } from 'qbm';
 import { ProjectConfigurationService } from '../project-configuration/project-configuration.service';
 
 /**
@@ -37,25 +37,26 @@ import { ProjectConfigurationService } from '../project-configuration/project-co
 @Injectable({
   providedIn: 'root',
 })
-export class ItshopPatternGuardService implements CanActivate, OnDestroy {
+export class ItshopPatternGuardService implements OnDestroy {
   private onSessionResponse: Subscription;
 
   constructor(
     private readonly projectConfig: ProjectConfigurationService,
+    private readonly authentication: AuthenticationService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
-    private readonly routeGuardService: RouteGuardService
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
-      const isRequestTemplateEnabled = (await this.projectConfig.getConfig()).ITShopConfig.VI_ITShop_ProductSelectionFromTemplate;
+      const isRequestTemplateEnabled = (await this.projectConfig.getConfig()).ITShopConfig?.VI_ITShop_ProductSelectionFromTemplate;
       if (!isRequestTemplateEnabled) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start], { queryParams: {} });
+        this.router.navigate([this.appConfig.Config.routeConfig?.start]);
       }
-      return isRequestTemplateEnabled;
+      return !!isRequestTemplateEnabled;
     }
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     return false;
   }
 

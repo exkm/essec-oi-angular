@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -42,6 +42,7 @@ import { DashboardPluginComponent } from './dashboard-plugin/dashboard-plugin.co
 import { AttestationDecisionComponent } from './decision/attestation-decision.component';
 import { AttestationDecisionModule } from './decision/attestation-decision.module';
 import { AttestionAdminGuardService } from './guards/attestation-admin-guard.service';
+import { AttestationPoliciesGuardService } from './guards/attestation-policies-guard.service';
 import { HardwareGuardService } from './hardware-guard.service';
 import { InitService } from './init.service';
 import { PickCategoryComponent } from './pick-category/pick-category.component';
@@ -53,7 +54,7 @@ const routes: Routes = [
   {
     path: 'attestation/policies',
     component: PolicyListComponent,
-    canActivate: [AttestationFeatureGuardService],
+    canActivate: [AttestationFeatureGuardService, AttestationPoliciesGuardService],
     resolve: [RouteGuardService],
     data: {
       contextId: HELP_CONTEXTUAL.AttestationPolicies,
@@ -62,7 +63,7 @@ const routes: Routes = [
   {
     path: 'attestation/runs',
     component: RunsComponent,
-    canActivate: [AttestationFeatureGuardService],
+    canActivate: [AttestationFeatureGuardService, AttestationPoliciesGuardService],
     resolve: [RouteGuardService],
     data: {
       contextId: HELP_CONTEXTUAL.AttestationRuns,
@@ -107,7 +108,7 @@ const routes: Routes = [
   {
     path: 'attestation/policy-group',
     component: PolicyGroupListComponent,
-    canActivate: [AttestationFeatureGuardService],
+    canActivate: [AttestationFeatureGuardService, AttestationPoliciesGuardService],
     data: {
       contextId: HELP_CONTEXTUAL.AttestationPolicyCollections,
     },
@@ -139,7 +140,10 @@ const routes: Routes = [
   ],
 })
 export class AttConfigModule {
-  constructor(private readonly initializer: InitService, private readonly logger: ClassloggerService) {
+  constructor(
+    private readonly initializer: InitService,
+    private readonly logger: ClassloggerService,
+  ) {
     this.logger.info(this, '🔥 ATT loaded');
     this.initializer.onInit(routes);
     this.logger.info(this, '▶️ ATT initialized');

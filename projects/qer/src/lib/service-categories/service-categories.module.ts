@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -76,7 +76,10 @@ const routes: Routes = [
   ],
 })
 export class ServiceCategoriesModule {
-  constructor(private readonly menuService: MenuService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶︝ ServiceCategoriesModule loaded');
     this.setupMenu();
   }
@@ -95,7 +98,7 @@ export class ServiceCategoriesModule {
       }
 
       if (items.length === 0) {
-        return null;
+        return;
       }
       return {
         id: 'ROOT_Setup',

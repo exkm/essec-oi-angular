@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -49,7 +49,6 @@ import { FeatureGuardService } from '../guards/feature-guard.service';
 import { ShopAdminGuardService } from '../guards/shop-admin-guard.service';
 import { ApprovalLevelFormComponent } from './approval-level-form/approval-level-form.component';
 import { ApprovalStepFormComponent } from './approval-step-form/approval-step-form.component';
-import { ApprovalWorkflowEditInfoComponent } from './approval-workflow-edit/approval-workflow-edit-info/approval-workflow-edit-info.component';
 import { ApprovalWorkflowEditComponent } from './approval-workflow-edit/approval-workflow-edit.component';
 import { ContainerDomComponent } from './approval-workflow-edit/container-dom/container-dom.component';
 import { EdgeDomComponent } from './approval-workflow-edit/edge-dom/edge-dom.component';
@@ -82,7 +81,6 @@ const routes: Routes = [
     ApprovalLevelFormComponent,
     ApprovalStepFormComponent,
     ApprovalWorkflowFormComponent,
-    ApprovalWorkflowEditInfoComponent,
   ],
   imports: [
     CommonModule,
@@ -101,7 +99,10 @@ const routes: Routes = [
   ],
 })
 export class ApprovalWorkFlowModule {
-  constructor(private readonly menuService: MenuService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶️ ApprovalWorkFlowModule loaded');
     this.setupMenu();
   }
@@ -120,7 +121,7 @@ export class ApprovalWorkFlowModule {
       }
 
       if (items.length === 0) {
-        return null;
+        return;
       }
       return {
         id: 'ROOT_Setup',

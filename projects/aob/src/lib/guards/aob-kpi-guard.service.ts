@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,7 +25,7 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { AppConfigService, AuthenticationService, RouteGuardService } from 'qbm';
@@ -34,7 +34,7 @@ import { AobPermissionsService } from '../permissions/aob-permissions.service';
 @Injectable({
   providedIn: 'root',
 })
-export class AobKpiGuardService implements CanActivate, OnDestroy {
+export class AobKpiGuardService implements OnDestroy {
   private onSessionResponse: Subscription;
 
   constructor(
@@ -42,18 +42,19 @@ export class AobKpiGuardService implements CanActivate, OnDestroy {
     private readonly authentication: AuthenticationService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
-    private readonly routeGuardService: RouteGuardService
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
       const isApplicationAdmin = await this.aobPermissionService.isAobApplicationAdmin();
       if (!isApplicationAdmin) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start], { queryParams: {} });
+        this.router.navigate([this.appConfig.Config.routeConfig?.start], { queryParams: {} });
       }
       return isApplicationAdmin;
     }
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     return false;
   }
 

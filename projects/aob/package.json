@@ -1,9 +1,8 @@
 {
   "name": "aob",
-  "version": "9.2.2",
+  "version": "9.3.1",
   "private": true,
   "bundledDependencies": [
     "imx-api-aob"
   ]
 }
-

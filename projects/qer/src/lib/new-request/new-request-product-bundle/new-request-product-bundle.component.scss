@@ -6,6 +6,14 @@
   height: 100%;
   display: flex;
   flex-direction: column;
+  .imx-product-bundle-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    .imx-info-button-caption {
+      @include new-request-text();
+    }
+  }
   .imx-product-bundle-container {
     height: 100%;
     display: flex;

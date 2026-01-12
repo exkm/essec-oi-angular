@@ -1,5 +1,5 @@
 <div class="imx-content-header">
-  <h2 class="mat-headline">
+  <h2 class="mat-headline-5">
     {{ '#LDS#Heading Pending Provisioning Processes' | translate }}
   </h2>
 </div>
@@ -34,9 +34,9 @@
     <imx-data-table-column [entityColumn]="entitySchema.Columns.IsProcessed">
       <ng-template let-prod>
         <div>
-          <eui-badge class="state-badge" *ngIf="prod.IsProcessed.value == 1" color="green">{{ '#LDS#Successful' | translate }}</eui-badge>
-          <eui-badge class="state-badge" *ngIf="prod.IsProcessed.value == 0" color="orange">{{ '#LDS#Pending' | translate }}</eui-badge>
-          <eui-badge class="state-badge" *ngIf="prod.IsProcessed.value == 2" color="red">{{ '#LDS#Failed' | translate }}</eui-badge>
+          <eui-badge *ngIf="prod.IsProcessed.value == 1" color="green">{{ '#LDS#Successful' | translate }}</eui-badge>
+          <eui-badge *ngIf="prod.IsProcessed.value == 0" color="orange">{{ '#LDS#Pending' | translate }}</eui-badge>
+          <eui-badge *ngIf="prod.IsProcessed.value == 2" color="red">{{ '#LDS#Failed' | translate }}</eui-badge>
         </div>
       </ng-template>
     </imx-data-table-column>

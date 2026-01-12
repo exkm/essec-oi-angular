@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,44 +25,43 @@
  */
 
 import { Injectable } from '@angular/core';
-import { ClassloggerService, DataSourceToolbarExportMethod } from 'qbm';
 import {
-  CollectionLoadParameters,
-  TypedEntityCollectionData,
-  FilterType,
-  CompareOperator,
-  DataModelFilter,
-  EntitySchema,
-  FilterTreeData,
-  DataModel,
-  EntityCollectionData,
-  MethodDescriptor,
-  MethodDefinition,
-} from 'imx-qbm-dbts';
-import {
+  EntityWriteDataBulk,
+  PortalRespUnsgroup,
+  PortalTargetsystemUnsDirectmembers,
   PortalTargetsystemUnsGroup,
   PortalTargetsystemUnsGroupServiceitem,
   PortalTargetsystemUnsGroupmembers,
-  EntityWriteDataBulk,
-  PortalTargetsystemUnsDirectmembers,
   PortalTargetsystemUnsNestedmembers,
-  PortalRespUnsgroup,
   V2ApiClientMethodFactory,
-} from 'imx-api-tsb';
-import { GroupsFilterTreeParameters, GetGroupsOptionalParameters } from './groups.models';
+} from '@imx-modules/imx-api-tsb';
+import {
+  CollectionLoadParameters,
+  CompareOperator,
+  DataModel,
+  DataModelFilter,
+  EntityCollectionData,
+  EntitySchema,
+  FilterData,
+  FilterTreeData,
+  FilterType,
+  MethodDefinition,
+  MethodDescriptor,
+  TypedEntityCollectionData,
+} from '@imx-modules/imx-qbm-dbts';
+import { ClassloggerService, DataSourceToolbarExportMethod } from 'qbm';
+import { DbObjectKeyBase } from '../target-system/db-object-key-wrapper.interface';
+import { TargetSystemDynamicMethodService } from '../target-system/target-system-dynamic-method.service';
 import { TsbApiService } from '../tsb-api-client.service';
 import { GroupTypedEntity } from './group-typed-entity';
-import { TargetSystemDynamicMethodService } from '../target-system/target-system-dynamic-method.service';
-import { DbObjectKeyBase } from '../target-system/db-object-key-wrapper.interface';
+import { GetGroupsOptionalParameters, GroupsFilterTreeParameters } from './groups.models';
 
 @Injectable({ providedIn: 'root' })
 export class GroupsService {
-  private abortController = new AbortController();
-
   constructor(
     private readonly tsbClient: TsbApiService,
     private readonly logger: ClassloggerService,
-    private readonly dynamicMethod: TargetSystemDynamicMethodService
+    private readonly dynamicMethod: TargetSystemDynamicMethodService,
   ) {}
 
   public unsGroupsSchema(isAdmin: boolean): EntitySchema {
@@ -87,18 +86,17 @@ export class GroupsService {
     return this.tsbClient.client.portal_targetsystem_uns_group_filtertree_get(options);
   }
 
-  public async getGroups(navigationState: GetGroupsOptionalParameters): Promise<TypedEntityCollectionData<PortalTargetsystemUnsGroup>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
-    return this.tsbClient.typedClient.PortalTargetsystemUnsGroup.Get(navigationState, { signal: this.abortController.signal });
+  public async getGroups(
+    navigationState: GetGroupsOptionalParameters,
+    signal: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalTargetsystemUnsGroup>> {
+    return this.tsbClient.typedClient.PortalTargetsystemUnsGroup.Get(navigationState, { signal });
   }
 
-  public exportGroups(navigationState: GetGroupsOptionalParameters): DataSourceToolbarExportMethod {
+  public exportGroups(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: GetGroupsOptionalParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_targetsystem_uns_group_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
@@ -110,18 +108,17 @@ export class GroupsService {
     };
   }
 
-  public async getGroupsResp(navigationState: GetGroupsOptionalParameters): Promise<TypedEntityCollectionData<PortalRespUnsgroup>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
-    return this.tsbClient.typedClient.PortalRespUnsgroup.Get(navigationState, { signal: this.abortController.signal });
+  public async getGroupsResp(
+    navigationState: GetGroupsOptionalParameters,
+    signal: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalRespUnsgroup>> {
+    return this.tsbClient.typedClient.PortalRespUnsgroup.Get(navigationState, { signal });
   }
 
-  public exportGroupsResp(navigationState: GetGroupsOptionalParameters): DataSourceToolbarExportMethod {
+  public exportGroupsResp(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: GetGroupsOptionalParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_resp_unsgroup_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
@@ -142,14 +139,14 @@ export class GroupsService {
   }
 
   public async getGroupServiceItem(key: string): Promise<PortalTargetsystemUnsGroupServiceitem> {
-    const navigationState: CollectionLoadParameters = { filter: [] };
-    navigationState.filter.push({
+    const filter: FilterData[] = [];
+    filter.push({
       ColumnName: 'UID_AccProduct',
       Type: FilterType.Compare,
       CompareOp: CompareOperator.Equal,
       Value1: key,
     });
-    return (await this.tsbClient.typedClient.PortalTargetsystemUnsGroupServiceitem.Get(navigationState)).Data[0];
+    return (await this.tsbClient.typedClient.PortalTargetsystemUnsGroupServiceitem.Get({ filter })).Data[0];
   }
 
   public async bulkUpdateGroupServiceItems(updateData: EntityWriteDataBulk): Promise<void> {
@@ -158,20 +155,22 @@ export class GroupsService {
 
   public async getGroupDirectMembers(
     groupId: string,
-    navigationState: CollectionLoadParameters
+    navigationState: CollectionLoadParameters,
+    signal?: AbortSignal,
   ): Promise<TypedEntityCollectionData<PortalTargetsystemUnsDirectmembers>> {
     this.logger.debug(this, `Retrieving group direct memberships`);
     this.logger.trace('GroupId', groupId);
-    return this.tsbClient.typedClient.PortalTargetsystemUnsDirectmembers.Get(groupId, navigationState);
+    return this.tsbClient.typedClient.PortalTargetsystemUnsDirectmembers.Get(groupId, navigationState, { signal });
   }
 
   public async getGroupNestedMembers(
     groupId: string,
-    navigationState: CollectionLoadParameters
+    navigationState: CollectionLoadParameters,
+    signal?: AbortSignal,
   ): Promise<TypedEntityCollectionData<PortalTargetsystemUnsNestedmembers>> {
     this.logger.debug(this, `Retrieving group nested memberships`);
     this.logger.trace('GroupId', groupId);
-    return this.tsbClient.typedClient.PortalTargetsystemUnsNestedmembers.Get(groupId, navigationState);
+    return this.tsbClient.typedClient.PortalTargetsystemUnsNestedmembers.Get(groupId, navigationState, { signal });
   }
 
   public async deleteGroupMembers(dbObjectKey: DbObjectKeyBase, uidAccountList: string[]): Promise<any[]> {
@@ -187,14 +186,14 @@ export class GroupsService {
         this.dynamicMethod.delete(dbObjectKey.TableName, {
           path: '{groupId}/memberships/{accountId}',
           parameters: { groupId, accountId },
-        })
-      )
+        }),
+      ),
     );
   }
 
   public async getGroupsGroupMembers(
     groupId: string,
-    navigationState: CollectionLoadParameters
+    navigationState: CollectionLoadParameters,
   ): Promise<TypedEntityCollectionData<PortalTargetsystemUnsGroupmembers>> {
     this.logger.debug(this, `Retrieving groups group memberships`);
     this.logger.trace('GroupId', groupId);
@@ -203,9 +202,10 @@ export class GroupsService {
 
   /** @deprecated Will be removed. Please load the data model first.*/
   public async getFilterOptions(forAdmin: boolean): Promise<DataModelFilter[]> {
-    return forAdmin
+    const filters = forAdmin
       ? (await this.tsbClient.client.portal_targetsystem_uns_group_datamodel_get(undefined)).Filters
       : (await this.tsbClient.client.portal_resp_unsgroup_datamodel_get(undefined)).Filters;
+    return filters ?? [];
   }
 
   public async getDataModel(forAdmin: boolean): Promise<DataModel> {
@@ -225,8 +225,6 @@ export class GroupsService {
             CopyAllMembers: true,
           };
           confirmMessage = '#LDS#The product owner has been successfully assigned. It may take some time for the changes to take effect.';
-        } else {
-          product.extendedData = undefined;
         }
         if (uidPerson.uidRole) {
           product.UID_OrgRuler.value = uidPerson.uidRole;
@@ -238,10 +236,5 @@ export class GroupsService {
       throw exception;
     }
     return confirmMessage;
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

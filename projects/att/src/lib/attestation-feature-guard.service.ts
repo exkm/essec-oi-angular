@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,22 +25,22 @@
  */
 
 import { Injectable } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
-import { AttestationConfig } from 'imx-api-att';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { AttestationConfig } from '@imx-modules/imx-api-att';
+import { CachedPromise } from '@imx-modules/imx-qbm-dbts';
 import { AppConfigService, CacheService, RouteGuardService } from 'qbm';
 import { ApiService } from './api.service';
-import { CachedPromise } from 'imx-qbm-dbts';
 
 @Injectable({
   providedIn: 'root',
 })
-export class AttestationFeatureGuardService implements CanActivate {
+export class AttestationFeatureGuardService {
   constructor(
     private attService: ApiService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
     private readonly routeGuardService: RouteGuardService,
-    cacheService: CacheService
+    cacheService: CacheService,
   ) {
     this.cachedAttestationConfig = cacheService.buildCache(() => this.attService.client.portal_attestation_config_get());
   }
@@ -61,11 +61,11 @@ export class AttestationFeatureGuardService implements CanActivate {
 
       const featureEnabled = (await this.config)?.IsAttestationEnabled;
       if (!featureEnabled) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start]);
+        this.router.navigate([this.appConfig.Config.routeConfig?.start]);
       }
       return featureEnabled;
     }
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     return false;
   }
 }

@@ -1,7 +1,9 @@
-<h2 class="mat-headline">{{ '#LDS#Heading Password Manager' | translate }}</h2>
+<h2 class="mat-headline-5">{{ '#LDS#Heading Password Manager' | translate }}</h2>
 
 <ng-container *ngIf="dataReady">
-  <eui-alert *ngIf="!links" type="error">{{ '#LDS#You cannot open Password Manager. The Password Manager integration is not enabled.' | translate }}</eui-alert>
+  <eui-alert *ngIf="!links" type="error">{{
+    '#LDS#You cannot open Password Manager. The Password Manager integration is not enabled.' | translate
+  }}</eui-alert>
 
   <ng-container *ngIf="links">
     <mat-card class="imx-password-card">
@@ -17,8 +19,8 @@
         </p>
       </mat-card-content>
       <mat-card-actions>
-        <!-- Safely set href from ts -->
-        <a #passwordLink mat-raised-button color="primary">{{ '#LDS#Manage my passwords' | translate }}</a>
+        <!-- href safely set in ts -->
+        <a #passwordLink mat-flat-button color="primary">{{ '#LDS#Manage my passwords' | translate }}</a>
       </mat-card-actions>
     </mat-card>
 
@@ -35,8 +37,8 @@
         </p>
       </mat-card-content>
       <mat-card-actions>
-        <!-- Safely set href from ts -->
-        <a #qaLink mat-raised-button color="primary">{{ '#LDS#Manage my Q&A profile' | translate }}</a>
+        <!-- href safely set in ts -->
+        <a #qaLink mat-flat-button color="primary">{{ '#LDS#Manage my Q&A profile' | translate }}</a>
       </mat-card-actions>
     </mat-card>
 
@@ -53,8 +55,8 @@
         </p>
       </mat-card-content>
       <mat-card-actions>
-        <!-- Safely set href from ts -->
-        <a #alertLink mat-raised-button color="primary">{{ '#LDS#Manage my alerts' | translate }}</a>
+        <!-- href safely set in ts -->
+        <a #alertLink mat-flat-button color="primary">{{ '#LDS#Manage my alerts' | translate }}</a>
       </mat-card-actions>
     </mat-card>
   </ng-container>

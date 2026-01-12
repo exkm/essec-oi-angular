@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,17 +24,29 @@
  *
  */
 
-import { RoleAssignmentData } from 'imx-api-qer';
-import { CollectionLoadParameters, CompareOperator, DbObjectKey, ExtendedTypedEntityCollection, FilterType, IEntity, TypedEntity } from 'imx-qbm-dbts';
-import { DynamicMethod, DynamicMethodService, GenericTypedEntity, ImxTranslationProviderService, imx_SessionService } from 'qbm';
+import { RoleAssignmentData } from '@imx-modules/imx-api-qer';
+import {
+  CollectionLoadParameters,
+  CompareOperator,
+  DbObjectKey,
+  ExtendedTypedEntityCollection,
+  FilterType,
+  IEntity,
+  TypedEntity,
+} from '@imx-modules/imx-qbm-dbts';
+import { DynamicMethodService, GenericTypedEntity, ImxTranslationProviderService, imx_SessionService } from 'qbm';
 import { QerApiService } from '../../qer-api-client.service';
 
 export interface IRoleEntitlements {
-  getCollection(id: string, navigationState?: CollectionLoadParameters, objectKeyForFiltering?: string): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
+  getCollection(
+    id: string,
+    navigationState?: CollectionLoadParameters,
+    objectKeyForFiltering?: string,
+  ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
 
   getEntitlementTypes(role?: IEntity): Promise<RoleAssignmentData[]>;
 
-  createEntitlementAssignmentEntity(role: IEntity, entlType?: RoleAssignmentData): IEntity;
+  createEntitlementAssignmentEntity(role: IEntity, entlType?: RoleAssignmentData): IEntity | undefined;
 
   entitlementFkName: string;
 
@@ -69,7 +81,7 @@ export class BaseTreeEntitlement implements IRoleEntitlements {
   public async getCollection(
     id: string,
     navigationState?: CollectionLoadParameters,
-    objectKeyForFiltering?: string
+    objectKeyForFiltering?: string,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
     return this.api.typedClient.PortalRolesEntitlements.Get(this.roletype, id, {
       ...navigationState,
@@ -86,10 +98,13 @@ export class BaseTreeEntitlement implements IRoleEntitlements {
     });
   }
 
-  public createEntitlementAssignmentEntity(role: IEntity, entlType: RoleAssignmentData): IEntity {
+  public createEntitlementAssignmentEntity(role: IEntity, entlType: RoleAssignmentData): IEntity | undefined {
+    if (entlType == null) {
+      return undefined;
+    }
     const uidRole = role.GetKeys()[0];
     const initialData = {
-      [entlType.RoleFk]: { Value: uidRole },
+      [entlType.RoleFk || 'dummy']: { Value: uidRole },
     };
     const entityColl = this.dynamicMethodSvc.createEntity(
       this.api.apiClient,
@@ -100,10 +115,8 @@ export class BaseTreeEntitlement implements IRoleEntitlements {
       },
       {
         Columns: initialData,
-      }
+      },
     );
     return entityColl.Data[0].GetEntity();
   }
 }
-
-

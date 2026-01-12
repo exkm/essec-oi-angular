@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,25 +24,37 @@
  *
  */
 
-import { OverlayRef } from '@angular/cdk/overlay';
 import { Injectable, Type } from '@angular/core';
 import { EuiLoadingService, EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject } from 'rxjs';
 
-import { PortalAttestationApprove } from 'imx-api-att';
-import { CompareOperator, EntityData, FilterType, TypedEntity, ValType } from 'imx-qbm-dbts';
+import { AttestationCaseData, PortalAttestationApprove } from '@imx-modules/imx-api-att';
 import {
+  CollectionLoadParameters,
+  CompareOperator,
+  EntityData,
+  FilterData,
+  FilterType,
+  FkProviderItem,
+  MetaTableRelationData,
+  TypedEntity,
+  ValType,
+} from '@imx-modules/imx-qbm-dbts';
+import {
+  Action,
   AuthenticationService,
   BaseCdr,
   BaseReadonlyCdr,
+  calculateSidesheetWidth,
   CdrFactoryService,
   ColumnDependentReference,
   EntityService,
   ExtService,
+  ProcessingQueueService,
   SnackBarService,
 } from 'qbm';
-import { JustificationService, JustificationType, PersonService, UserModelService } from 'qer';
+import { JustificationService, JustificationType, PersonService } from 'qer';
 import { ApiService } from '../api.service';
 import { AttestationCase } from '../decision/attestation-case';
 import { AttestationCasesService } from '../decision/attestation-cases.service';
@@ -55,9 +67,8 @@ import { AttestationWorkflowService } from './attestation-workflow.service';
   providedIn: 'root',
 })
 export class AttestationActionService {
-  public readonly applied = new Subject();
+  public readonly applied = new Subject<void>();
   private uidUser: string;
-
   constructor(
     private readonly apiService: ApiService,
     private readonly justification: JustificationService,
@@ -69,9 +80,9 @@ export class AttestationActionService {
     private readonly entityService: EntityService,
     private readonly person: PersonService,
     private readonly workflow: AttestationWorkflowService,
-    private readonly userService: UserModelService,
     private readonly extService: ExtService,
-    authentication: AuthenticationService
+    private readonly queueService: ProcessingQueueService,
+    authentication: AuthenticationService,
   ) {
     authentication.onSessionResponse.subscribe((state) => (this.uidUser = state.UserUid ?? ''));
   }
@@ -87,20 +98,19 @@ export class AttestationActionService {
       data: {},
     };
 
-    let busyIndicator: OverlayRef;
-    setTimeout(() => (busyIndicator = this.busyService.show()));
+    this.showBusyIndicator();
 
     try {
       for (const attestationCase of attestationCases) {
         const levelNumbers = attestationCase.getLevelNumbers(userUid);
         workflow.data[attestationCase.key] = (await this.workflow.get(attestationCase.key)).Data.filter((item) =>
-          levelNumbers.includes(item.LevelNumber.value)
+          levelNumbers.includes(item.LevelNumber.value),
         )
           .filter((item, index, array) => array.map((mapObj) => mapObj.LevelNumber.value).indexOf(item.LevelNumber.value) === index)
           .map((item) => item.GetEntity());
       }
     } finally {
-      setTimeout(() => this.busyService.hide(busyIndicator));
+      this.busyService.hide();
     }
 
     return this.editAction({
@@ -157,7 +167,7 @@ export class AttestationActionService {
     });
   }
 
-  public async escalateDecisions(attestationCases: PortalAttestationApprove[]): Promise<void> {
+  public async escalateDecision(attestationCases: PortalAttestationApprove[]): Promise<void> {
     const actionParameters = {
       reason: this.createCdrReason({ mandatory: true }),
     };
@@ -209,7 +219,7 @@ export class AttestationActionService {
   public async checkForViolations(attestationCases: AttestationCase[]): Promise<void> {
     let isApprovable = true;
     for (const attestationCase of attestationCases) {
-      const isAllAllowable = attestationCase.data.ComplianceViolations.every((item) => item.IsExceptionAllowed);
+      const isAllAllowable = attestationCase.data?.ComplianceViolations?.every((item) => item.IsExceptionAllowed);
       if (!isAllAllowable) {
         // Found a case that has an unexceptional violation, break early
         isApprovable = false;
@@ -235,12 +245,12 @@ export class AttestationActionService {
 
   public async checkMFA(uidCases: string[]): Promise<boolean> {
     this.busyService.show();
-    let workflowActionId: string;
-    let mfaComponent: Type<any>;
+    let workflowActionId: string | undefined;
+    let mfaComponent: Type<any> | undefined;
     let response: boolean;
     try {
       workflowActionId = await this.apiService.client.portal_attestation_stepup_post({ UidCases: uidCases });
-      mfaComponent = (await this.extService.getFittingComponent('mfaComponent')).instance;
+      mfaComponent = (await this.extService.getFittingComponent('mfaComponent'))?.instance;
     } catch {
       throw Error('The OLG module is not configured correctly');
     } finally {
@@ -250,7 +260,7 @@ export class AttestationActionService {
           title: await this.translate.get('#LDS#Heading Authenticate Using OneLogin').toPromise(),
           padding: '0px',
           testId: 'imx-attestation-approval-mfa',
-          width: 'max(700px, 60%)',
+          width: calculateSidesheetWidth(1000),
           data: {
             workflowActionId,
           },
@@ -296,22 +306,22 @@ export class AttestationActionService {
         this.entityService.createLocalEntityColumn(
           { Type: ValType.Date, ColumnName: 'DateHead', Display: AttestationInquiry.queryDate },
           undefined,
-          pwo.Columns.DateHead
-        )
+          pwo?.Columns?.DateHead,
+        ),
       ),
       new BaseReadonlyCdr(
         this.entityService.createLocalEntityColumn(
           { Type: ValType.String, ColumnName: 'ReasonHead', Display: AttestationInquiry.queryCaption },
           undefined,
-          pwo.Columns.ReasonHead
-        )
+          pwo?.Columns?.ReasonHead,
+        ),
       ),
       new BaseReadonlyCdr(
         this.entityService.createLocalEntityColumn(
           { Type: ValType.String, ColumnName: 'DisplayPersonHead', Display: AttestationInquiry.headCaption },
           undefined,
-          pwo.Columns.DisplayPersonHead
-        )
+          pwo?.Columns?.DisplayPersonHead,
+        ),
       ),
     ];
 
@@ -329,11 +339,11 @@ export class AttestationActionService {
     });
   }
 
-  public getCaseData(pwo: AttestationCase): EntityData {
-    const questionHistory = pwo.data.WorkflowHistory.Entities.filter(
-      (entityData) => entityData.Columns.DecisionLevel.Value === pwo.DecisionLevel.value
-    ).sort((item1, item2) => this.ascendingDate(item1.Columns.XDateInserted?.Value, item2.Columns.XDateInserted?.Value));
-    return questionHistory[0];
+  public getCaseData(pwo: AttestationCase): EntityData | undefined {
+    const questionHistory = pwo.data?.WorkflowHistory?.Entities?.filter(
+      (entityData) => entityData.Columns?.DecisionLevel.Value === pwo.DecisionLevel.value,
+    ).sort((item1, item2) => this.ascendingDate(item1.Columns?.XDateInserted?.Value, item2.Columns?.XDateInserted?.Value));
+    return questionHistory?.[0];
   }
 
   public async recallInquiry(attestationCases: PortalAttestationApprove[]): Promise<void> {
@@ -399,7 +409,7 @@ export class AttestationActionService {
         IsMultiLine: true,
         MinLen: metadata.mandatory ? 1 : 0,
       }),
-      metadata.display || '#LDS#Reason for your decision'
+      metadata.display || '#LDS#Reason for your decision',
     );
   }
 
@@ -445,30 +455,29 @@ export class AttestationActionService {
         this.person.createFkProviderItem(fkRelation, [
           { ColumnName: 'UID_Person', CompareOp: CompareOperator.NotEqual, Type: FilterType.Compare, Value1: uidPerson },
         ]),
-      ]
+      ],
     );
 
     return new BaseCdr(column, '#LDS#Recipient of the inquiry');
   }
 
   private async makeDecisions(attestationCases: AttestationCaseAction[], approve: boolean): Promise<void> {
-    let justification: ColumnDependentReference;
+    let justification: BaseCdr | undefined;
 
-    let busyIndicator: OverlayRef;
-    setTimeout(() => (busyIndicator = this.busyService.show()));
+    this.showBusyIndicator();
 
     const maxReasonType = Math.max(
       ...attestationCases.map((elem) =>
-        CdrFactoryService.tryGetColumn(elem.typedEntity.GetEntity(), approve ? 'ApproveReasonType' : 'DenyReasonType')?.GetValue()
-      )
+        CdrFactoryService.tryGetColumn(elem.typedEntity.GetEntity(), approve ? 'ApproveReasonType' : 'DenyReasonType')?.GetValue(),
+      ),
     );
 
     try {
       justification = await this.justification.createCdr(
-        approve ? JustificationType.approveAttestation : JustificationType.denyAttestation
+        approve ? JustificationType.approveAttestation : JustificationType.denyAttestation,
       );
     } finally {
-      setTimeout(() => this.busyService.hide(busyIndicator));
+      this.busyService.hide();
     }
 
     const actionParameters = {
@@ -488,6 +497,7 @@ export class AttestationActionService {
         if (approve) {
           await attestationCase.commit(false /* avoid expensive reload */);
         }
+
         return this.attestationCases.makeDecision(attestationCase, {
           Reason: actionParameters.reason.column.GetValue(),
           UidJustification: actionParameters.justification?.column?.GetValue(),
@@ -499,12 +509,24 @@ export class AttestationActionService {
   }
 
   private async editAction(config: any): Promise<void> {
+    const title = this.translate.instant(config.title);
+    const cases: AttestationCase[] = config.data.attestationCases;
+    const firstCaseUiText = cases[0]?.UiText?.Column?.GetDisplayValue();
+    const subTitle =
+      cases.length === 1
+        ? // Use Ui Text if we have it, otherwise use display
+          firstCaseUiText
+          ? firstCaseUiText
+          : cases[0].GetEntity().GetDisplay()
+        : // If we have more than one case, we don't use a subtitle
+          undefined;
+
     const result = await this.sideSheet
       .open(AttestationActionComponent, {
-        title: await this.translate.get(config.title).toPromise(),
-        subTitle: config.data.attestationCases.length === 1 ? config.data.attestationCases[0].GetEntity().GetDisplay() : '',
+        title,
+        subTitle,
         padding: '0px',
-        width: 'max(40%,600px)',
+        width: calculateSidesheetWidth(),
         testId: 'attestation-action-sideSheet',
         data: config.data,
       })
@@ -512,25 +534,42 @@ export class AttestationActionService {
       .toPromise();
 
     if (result) {
-      let busyIndicator: OverlayRef;
-      setTimeout(() => (busyIndicator = this.busyService.show()));
-
-      let success: boolean;
-      try {
-        for (const attestationCase of config.data.attestationCases) {
-          await config.apply(attestationCase);
+      if (cases.length > this.queueService.actionThreshold) {
+        const actions: Action[] = [];
+        for (const attestationCase of cases) {
+          actions.push(
+            new Action(
+              attestationCase.UiText.Column.GetDisplayValue(),
+              '',
+              async () => {
+                await config.apply(attestationCase);
+              },
+              attestationCase.typedEntity.GetEntity().GetKeys().join(','),
+            ),
+          );
         }
-        success = true;
-        await this.userService.reloadPendingItems();
-      } finally {
-        setTimeout(() => this.busyService.hide(busyIndicator));
-      }
+        this.queueService.submitGroupAction(title, actions, async () => {
+          // Once all actions are complete, trigger a data refresh
+          this.applied.next();
+        });
+      } else {
+        // Here is old method without queueing
+        let success: boolean;
+        this.showBusyIndicator();
+        try {
+          for (const attestationCase of cases) {
+            await config.apply(attestationCase);
+          }
+          success = true;
+        } finally {
+          this.busyService.hide();
+        }
 
-      if (success) {
-        this.snackBar.open(
-          config.getMessage ? config.getMessage() : { key: config.message, parameters: [config.data.attestationCases.length] }
-        );
-        this.applied.next();
+        if (success) {
+          // Trigger a data refresh if all cases were successful
+          this.snackBar.open(config.getMessage ? config.getMessage() : { key: config.message, parameters: [cases.length] });
+          this.applied.next();
+        }
       }
     } else {
       this.snackBar.open({ key: '#LDS#You have canceled the action.' });
@@ -553,32 +592,51 @@ export class AttestationActionService {
           FkRelation: fkRelation,
           MinLen: 1,
         },
-        [this.person.createFkProviderItem(fkRelation)]
+        [this.createFkProviderItemAttestatorInstead(fkRelation)],
       ),
-      display || '#LDS#Identity'
+      display || '#LDS#Identity',
     );
   }
 
-  private getSubLevel(entity: TypedEntity, extended: any): number {
+  private createFkProviderItemAttestatorInstead(fkRelation: MetaTableRelationData, filter?: FilterData[]): FkProviderItem {
+    return {
+      columnName: fkRelation.ChildColumnName || '',
+      fkTableName: fkRelation.ParentTableName || '',
+      parameterNames: ['OrderBy', 'StartIndex', 'PageSize', 'filter', 'withProperties', 'search', 'forattestationapprover'],
+      load: async (_, parameters: CollectionLoadParameters = {}) =>
+        this.apiService.client.portal_candidates_Person_get({ ...parameters, filter, forattestationapprover: true }),
+      getDataModel: async () => ({}),
+      getFilterTree: async () => ({ Elements: [] }),
+    };
+  }
+
+  private showBusyIndicator(): void {
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
+    }
+  }
+
+  private getSubLevel(entity: TypedEntity, extended: AttestationCaseData | undefined): number {
     //get all workflowsteps for the current decision level
-    const steps = extended.WorkflowSteps?.Entities?.filter(
+    const steps = extended?.WorkflowSteps?.Entities?.filter(
       (elem) =>
         elem?.Columns?.UID_QERWorkingMethod.Value === entity.GetEntity().GetColumn('UID_QERWorkingMethod').GetValue() &&
-        elem.Columns.LevelNumber.Value === entity.GetEntity().GetColumn('DecisionLevel').GetValue()
+        elem.Columns?.LevelNumber.Value === entity.GetEntity().GetColumn('DecisionLevel').GetValue(),
     );
+
     // get the Workflow data that
     // - belong to one of the current workflow steps
     // - can be decided by the user
     // - are not decided yet
-    const data = steps.flatMap((step) =>
-      extended.WorkflowData.Entities.filter(
+    const data = steps?.flatMap((step) =>
+      extended?.WorkflowData?.Entities?.filter(
         (elem) =>
           elem?.Columns?.UID_QERWorkingStep.Value === step?.Columns?.UID_QERWorkingStep.Value &&
           elem?.Columns?.UID_PersonHead.Value === this.uidUser &&
-          elem?.Columns?.Decision?.Value === ''
-      )
+          elem?.Columns?.Decision?.Value === '',
+      ),
     );
-    const sorted = data.sort((x,y) =>x.Columns?.SubLevelNumber?.Value-y.Columns?.SubLevelNumber?.Value); // Sort by SubLevelNumber, use smallest
-    return sorted[0]?.Columns?.SubLevelNumber?.Value ?? 0; //return the sublevel number
+    const sorted = data?.sort((x, y) => x?.Columns?.SubLevelNumber?.Value - y?.Columns?.SubLevelNumber?.Value); // Sort by SubLevelNumber, use smallest
+    return sorted?.[0]?.Columns?.SubLevelNumber?.Value ?? 0; //return the sublevel number
   }
 }

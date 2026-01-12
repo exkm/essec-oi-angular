@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,30 +26,31 @@
 
 import { Injectable } from '@angular/core';
 
+import { PortalTargetsystemUnsAccount, V2ApiClientMethodFactory } from '@imx-modules/imx-api-tsb';
 import {
   CollectionLoadParameters,
-  TypedEntityCollectionData,
+  DataModel,
   DataModelFilter,
+  EntityCollectionData,
   EntitySchema,
   FilterTreeData,
-  DataModel,
-  EntityCollectionData,
-  MethodDescriptor,
   MethodDefinition,
-} from 'imx-qbm-dbts';
-import { TsbApiService } from '../tsb-api-client.service';
-import { PortalTargetsystemUnsAccount, V2ApiClientMethodFactory } from 'imx-api-tsb';
-import { TargetSystemDynamicMethodService } from '../target-system/target-system-dynamic-method.service';
-import { AccountTypedEntity } from './account-typed-entity';
-import { DbObjectKeyBase } from '../target-system/db-object-key-wrapper.interface';
-import { AcountsFilterTreeParameters as AccountsFilterTreeParameters } from './accounts.models';
+  MethodDescriptor,
+  TypedEntityCollectionData,
+} from '@imx-modules/imx-qbm-dbts';
 import { DataSourceToolbarExportMethod } from 'qbm';
+import { DbObjectKeyBase } from '../target-system/db-object-key-wrapper.interface';
+import { TargetSystemDynamicMethodService } from '../target-system/target-system-dynamic-method.service';
+import { TsbApiService } from '../tsb-api-client.service';
+import { AccountTypedEntity } from './account-typed-entity';
+import { AcountsFilterTreeParameters as AccountsFilterTreeParameters } from './accounts.models';
 
 @Injectable({ providedIn: 'root' })
 export class AccountsService {
-  private abortController = new AbortController();
-
-  constructor(private readonly tsbClient: TsbApiService, private readonly dynamicMethod: TargetSystemDynamicMethodService) {}
+  constructor(
+    private readonly tsbClient: TsbApiService,
+    private readonly dynamicMethod: TargetSystemDynamicMethodService,
+  ) {}
 
   public get accountSchema(): EntitySchema {
     return this.tsbClient.typedClient.PortalTargetsystemUnsAccount.GetSchema();
@@ -62,18 +63,17 @@ export class AccountsService {
    *
    * @returns Wrapped list of Accounts.
    */
-  public async getAccounts(navigationState: CollectionLoadParameters): Promise<TypedEntityCollectionData<PortalTargetsystemUnsAccount>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
-    return this.tsbClient.typedClient.PortalTargetsystemUnsAccount.Get(navigationState, { signal: this.abortController.signal });
+  public async getAccounts(
+    navigationState: CollectionLoadParameters,
+    signal: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalTargetsystemUnsAccount>> {
+    return this.tsbClient.typedClient.PortalTargetsystemUnsAccount.Get(navigationState, { signal });
   }
 
-  public exportAccounts(navigationState: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportAccounts(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_targetsystem_uns_account_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
@@ -93,9 +93,9 @@ export class AccountsService {
     return (await this.dynamicMethod.getById(AccountTypedEntity, { dbObjectKey, columnName })) as AccountTypedEntity;
   }
 
-     /** @deprecated Will be removed. Please load the data model first.*/
+  /** @deprecated Will be removed. Please load the data model first. */
   public async getFilterOptions(): Promise<DataModelFilter[]> {
-    return (await this.getDataModel()).Filters;
+    return (await this.getDataModel()).Filters ?? [];
   }
 
   public async getDataModel(): Promise<DataModel> {
@@ -104,10 +104,5 @@ export class AccountsService {
 
   public async getFilterTree(parameter: AccountsFilterTreeParameters): Promise<FilterTreeData> {
     return this.tsbClient.client.portal_targetsystem_uns_account_filtertree_get(parameter);
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

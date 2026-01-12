@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,35 +27,38 @@
 import { Injectable } from '@angular/core';
 
 import {
-  ExtendedTypedEntityCollection,
-  EntitySchema,
-  DataModel,
-  MethodDescriptor,
-  EntityCollectionData,
-  MethodDefinition,
-  ApiRequestOptions,
   InteractiveEntityWriteData,
   FkProviderItem,
   IFkCandidateProvider,
   ParameterData,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import {
-  PortalItshopApproveRequests,
-  OtherApproverInput,
-  DirectDecisionInput,
   DecisionInput,
-  PwoExtendedData,
-  RecallDecisionInput,
-  ReasonInput,
   DenyDecisionInput,
+  DirectDecisionInput,
+  OtherApproverInput,
+  PortalItshopApproveRequests,
+  PwoExtendedData,
   PwoQueryInput,
+  ReasonInput,
+  RecallDecisionInput,
   V2ApiClientMethodFactory,
-} from 'imx-api-qer';
-import { Approval } from './approval';
-import { QerApiService } from '../qer-api-client.service';
-import { ApprovalsLoadParameters } from './approvals-load-parameters';
-import { ItshopRequestService } from '../itshop/itshop-request.service';
+} from '@imx-modules/imx-api-qer';
+import {
+  ApiRequestOptions,
+  CollectionLoadParameters,
+  DataModel,
+  EntityCollectionData,
+  EntitySchema,
+  ExtendedTypedEntityCollection,
+  MethodDefinition,
+  MethodDescriptor,
+} from '@imx-modules/imx-qbm-dbts';
 import { DataSourceToolbarExportMethod } from 'qbm';
+import { ItshopRequestService } from '../itshop/itshop-request.service';
+import { QerApiService } from '../qer-api-client.service';
+import { Approval } from './approval';
+import { ApprovalsLoadParameters } from './approvals-load-parameters';
 import { ExtendedEntityWrapper } from '../parameter-data/extended-entity-wrapper.interface';
 import { RequestParametersService } from '../shopping-cart/cart-item-edit/request-parameters.service';
 
@@ -88,36 +91,42 @@ export class ApprovalsService {
 
   public async get(
     parameters: ApprovalsLoadParameters,
-    requestOpts?: ApiRequestOptions
-  ): Promise<ExtendedTypedEntityCollection<Approval, PwoExtendedData>> {
+    requestOpts?: ApiRequestOptions,
+  ): Promise<ExtendedTypedEntityCollection<Approval, PwoExtendedData | undefined> | undefined> {
     const collection = await this.apiService.typedClient.PortalItshopApproveRequests.Get(
+      
       {
-        Escalation: this.isChiefApproval,
-        ...parameters,
-      },
-      requestOpts
+          Escalation: this.isChiefApproval,
+          ...parameters,
+        },
+      
+      requestOpts,
+    
     );
 
     return collection == null
+     
       ? undefined
+      
       : {
-          tableName: collection.tableName,
-          totalCount: collection.totalCount,
-          Data: collection.Data.map((element, index) =>
-            this.itshopRequest.createRequestApprovalItem(element, { ...collection.extendedData, ...{ index } })
-          ),
-          extendedData: collection.extendedData,
-        };
+              tableName: collection.tableName,
+              totalCount: collection.totalCount,
+              Data: collection.Data.map((element, index) => {
+            const parameter = collection.extendedData ? { ...collection.extendedData, ...{ index } } : undefined;
+                return this.itshopRequest.createRequestApprovalItem(element, parameter);
+              }),
+              extendedData: collection.extendedData,
+            };
   }
 
-  public exportApprovalRequests(parameters: ApprovalsLoadParameters): DataSourceToolbarExportMethod {
-    const params: ApprovalsLoadParameters = {
-      Escalation: this.isChiefApproval,
-      ...parameters,
-    };
+  public exportApprovalRequests(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
+        const params: ApprovalsLoadParameters = {
+          Escalation: this.isChiefApproval,
+          ...navigationState,
+        };
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_itshop_approve_requests_get({ ...params, withProperties, PageSize, StartIndex: 0 });
@@ -129,8 +138,8 @@ export class ApprovalsService {
     };
   }
 
-  public async getApprovalDataModel(): Promise<DataModel> {
-    return this.apiService.client.portal_itshop_approve_requests_datamodel_get(undefined);
+  public async getApprovalDataModel(signal?: AbortSignal): Promise<DataModel> {
+    return this.apiService.client.portal_itshop_approve_requests_datamodel_get(undefined, { signal });
   }
 
   public async recallDecision(pwo: PortalItshopApproveRequests, approver: RecallDecisionInput): Promise<any> {
@@ -204,7 +213,7 @@ export class ApprovalsService {
         },
         (parameter) => this.getFkProviderItemsInteractive(typedEntity, parameter),
         typedEntity
-      ),
+      ) ?? [],
     };
   }
 
@@ -216,23 +225,23 @@ export class ApprovalsService {
 
     return new (class implements IFkCandidateProvider {
       getProviderItem(_columnName, fkTableName) {
-        if (parameterData.Property.FkRelation) {
+        if (parameterData.Property?.FkRelation) {
           return this.getFkProviderItemInteractive(
             interactiveEntity,
-            parameterData.Property.ColumnName,
-            parameterData.Property.FkRelation.ParentTableName
+            parameterData.Property?.ColumnName || '',
+            parameterData.Property.FkRelation.ParentTableName || ''
           );
         }
 
-        if (parameterData.Property.ValidReferencedTables) {
+        if (parameterData.Property?.ValidReferencedTables) {
           const t = parameterData.Property.ValidReferencedTables.map((parentTableRef) =>
-            this.getFkProviderItemInteractive(interactiveEntity, parameterData.Property.ColumnName, parentTableRef.TableName)
+            this.getFkProviderItemInteractive(interactiveEntity, parameterData.Property?.ColumnName || '', parentTableRef.TableName ||'')
           ).filter((t) => t.fkTableName == fkTableName);
           if (t.length == 1) return t[0];
-          return null;
+          return undefined;
         }
 
-        return null;
+        return undefined;
       }
 
       private getFkProviderItemInteractive(

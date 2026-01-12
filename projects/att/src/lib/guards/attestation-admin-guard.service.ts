@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,7 +25,7 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { AppConfigService, AuthenticationService, RouteGuardService } from 'qbm';
@@ -34,7 +34,7 @@ import { PermissionsService } from '../admin/permissions.service';
 @Injectable({
   providedIn: 'root',
 })
-export class AttestionAdminGuardService implements CanActivate, OnDestroy {
+export class AttestionAdminGuardService implements OnDestroy {
   private onSessionResponse: Subscription;
 
   constructor(
@@ -42,7 +42,7 @@ export class AttestionAdminGuardService implements CanActivate, OnDestroy {
     private readonly authentication: AuthenticationService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
-    private readonly routeGuardService: RouteGuardService
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
@@ -51,9 +51,9 @@ export class AttestionAdminGuardService implements CanActivate, OnDestroy {
       if (userIsAttestationAdmin) {
         return true;
       }
-      this.router.navigate([this.appConfig.Config.routeConfig.start]);
+      this.router.navigate([this.appConfig.Config.routeConfig?.start]);
     } else {
-      this.router.navigate([this.appConfig.Config.routeConfig.login]);
+      this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     }
     return false;
   }

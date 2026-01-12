@@ -1,22 +1,22 @@
 # Configuration module
 
-This library contains all basic components, that are used in all other projects as well.
+The `qbm` library contains all basic components that are also used in all other projects.
 
-That includes, but is not limited to, our table structure, column dependent references (CDR) and the sql wizard.
+This includes, but is not limited to, the table structure, column-dependent references (CDR) and the SQL wizard.
 
-For a more detailed view of the API structure, you can got to the following pages:
+For a more detailed view of the API structure, refer to the following sections:
 
-- [Administration](additional-documentation/library-overview/administration.html)
-- [Properties of an Object](additional-documentation/library-overview/property-handling.html)
-- [Data Sets](additional-documentation/library-overview/data-sets.html)
-- [Messages and Translation](additional-documentation/library-overview/messages.html)
-- [Other Reusable Components and Services](additional-documentation/library-overview/other-reusable-components.html)
-
+- [Administration](./additionalDocumentation/admin.md)
+- [Properties of an object](./additionalDocumentation/properties.md)
+- [Data sets](./additionalDocumentation/datasets.md)
+- [Messages and translation](./additionalDocumentation/messages.md)
+- [Other reusable components and services](./additionalDocumentation/other.md)
 
 ## Helpful topics
-- [Theming the application](additional-documentation/theming-the-application.html)
-- [Samples](additional-documentation/sdk-samples.html)
-  - [Adding a tile component to the dashboard](additional-documentation/sdk-samples/adding-a-tile-component-to-the-dashboard.html)
-  - [Adding a menu to the Portal](additional-documentation/sdk-samples/adding-a-menu-to-the-portal.html)
-  - [Working with data tables](additional-documentation/sdk-samples/working-with-data-tables.html)
-  
+
+- [Theming the application](../../custom-theme/readme.md)
+- [Samples](../../compodoc/samples/samples.md)
+  - [Adding a tile component to the dashboard](../../compodoc/samples/tiles.md)
+  - [Adding a menu to the Web Portal](../../compodoc/samples/menu.md)
+  - [Working with data tables](../../compodoc/samples/data_table.md)
+  - [Working with new data tables](../../compodoc/samples/new_data_table.md)

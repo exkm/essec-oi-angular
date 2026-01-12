@@ -1,8 +1,10 @@
 <div class="stats-header">
-  <h2 class="left-header mat-headline">
-    <span>{{ '#LDS#Heading Statistics' | translate }}</span>
-    <imx-help-contextual></imx-help-contextual>
-  </h2>
+  <div class="left-header">
+    <h2 class="mat-headline-5 imx-margin-bottom-0">
+      <span>{{ '#LDS#Heading Statistics' | translate }} </span>
+      <imx-help-contextual></imx-help-contextual>
+    </h2>
+  </div>
   <div class="right-header">
     <imx-data-source-toolbar
       #allStatsDST
@@ -14,7 +16,7 @@
       [searchBoxText]="constantService.allStatsSearchText"
       [isDataSourceLocal]="true"
       [localSearchColumns]="['Display']"
-      useThemedStyle="true"
+      [useThemedStyle]="true"
       (settingsChanged)="onAllStatsSettingsChanged($event)"
       data-imx-identifier="all-statistics-toolbar"
     >
@@ -29,7 +31,7 @@
       [searchBoxText]="constantService.myFavoritesSearchText"
       [isDataSourceLocal]="true"
       [localSearchColumns]="['Display']"
-      useThemedStyle="true"
+      [useThemedStyle]="true"
       (settingsChanged)="onMyFavoritesSettingsChanged($event)"
       data-imx-identifier="my-favorites-toolbar"
     >
@@ -37,7 +39,7 @@
   </div>
 </div>
 <div class="stats-content">
-  <mat-tab-group (selectedTabChange)="onTabChange($event)">
+  <mat-tab-group mat-stretch-tabs="false" preserveContent="true" (selectedTabChange)="onTabChange($event)" class="imx-card-heading">
     <mat-tab label="{{ '#LDS#Heading All Statistics' | translate }}">
       <div class="tab-wrapper">
         <imx-statistics-tree></imx-statistics-tree>

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,7 +25,7 @@
  */
 
 import { Injectable } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 
 import { AppConfigService, RouteGuardService } from 'qbm';
 import { PermissionsService } from '../admin/permissions.service';
@@ -33,23 +33,24 @@ import { PermissionsService } from '../admin/permissions.service';
 @Injectable({
   providedIn: 'root',
 })
-export class AttestationPoliciesGuardService implements CanActivate {
+export class AttestationPoliciesGuardService {
   constructor(
     private readonly permissionService: PermissionsService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
-    private readonly routeGuardService: RouteGuardService
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
       const userCanSeeAttestationPolicies = await this.permissionService.canSeeAttestationPolicies();
+
       if (userCanSeeAttestationPolicies) {
         return userCanSeeAttestationPolicies;
       }
-      this.router.navigate([this.appConfig.Config.routeConfig.start]);
+      this.router.navigate([this.appConfig.Config.routeConfig?.start]);
     } else {
-      this.router.navigate([this.appConfig.Config.routeConfig.login]);
+      this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     }
     return false;
   }

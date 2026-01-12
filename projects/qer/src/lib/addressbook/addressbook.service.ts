@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,9 +26,9 @@
 
 import { Injectable } from '@angular/core';
 
-import { PortalPersonAll, V2ApiClientMethodFactory } from 'imx-api-qer';
-import { CollectionLoadParameters, DisplayColumns, EntityCollectionData, MethodDefinition, MethodDescriptor } from 'imx-qbm-dbts';
-import { DataSourceToolbarExportMethod, DataSourceWrapper } from 'qbm';
+import { V2ApiClientMethodFactory } from '@imx-modules/imx-api-qer';
+import { CollectionLoadParameters, EntityCollectionData, MethodDefinition, MethodDescriptor, TypedEntity } from '@imx-modules/imx-qbm-dbts';
+import { DataSourceToolbarExportMethod } from 'qbm';
 import { PersonService } from '../person/person.service';
 import { AddressbookDetail } from './addressbook-detail/addressbook-detail.interface';
 
@@ -36,33 +36,9 @@ import { AddressbookDetail } from './addressbook-detail/addressbook-detail.inter
   providedIn: 'root',
 })
 export class AddressbookService {
-  public abortController = new AbortController();
-
   constructor(private readonly personService: PersonService) { }
 
-  public async createDataSourceWrapper(columnNames: string[], identifier?: string): Promise<DataSourceWrapper> {
-    const entitySchema = this.personService.schemaPersonAll;
-
-    const displayedColumns = columnNames
-      .filter((columnName) => entitySchema.Columns[columnName])
-      .map((columnName) => entitySchema.Columns[columnName]);
-    displayedColumns.unshift(entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]);
-
-    return new DataSourceWrapper(
-      (state, requestOpts) => this.personService.getAll(state, requestOpts),
-      displayedColumns,
-      entitySchema,
-      {
-        dataModel: await this.personService.getDataModel(),
-        getGroupInfo: (parameters) => this.personService.getGroupInfo(parameters),
-        groupingFilterOptions: ['withmanager', 'orphaned'],        
-        exportMethod: (state) => this.exportPerson(state),
-      },
-      identifier
-    );
-  }
-
-  public async getDetail(personAll: PortalPersonAll, columnNames: string[]): Promise<AddressbookDetail> {
+  public async getDetail(personAll: TypedEntity, columnNames: string[]): Promise<AddressbookDetail> {
     const personUid = personAll.GetEntity().GetKeys()[0];
 
     const personDetailEntity = (await this.personService.get(personUid)).Data[0].GetEntity();
@@ -77,23 +53,18 @@ export class AddressbookService {
     };
   }
 
-  public exportPerson(parameter: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportPerson(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = factory.portal_person_all_get({ ...parameter, withProperties, PageSize, StartIndex: 0 });
+          method = factory.portal_person_all_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
         } else {
-          method = factory.portal_person_all_get({ ...parameter, withProperties });
+          method = factory.portal_person_all_get({ ...navigationState, withProperties });
         }
         return new MethodDefinition(method);
       },
     };
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

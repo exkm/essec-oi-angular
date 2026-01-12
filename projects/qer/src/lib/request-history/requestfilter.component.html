@@ -1,7 +1,7 @@
 <button mat-button (click)="Button3()">{{ '#LDS#Advanced search' | translate }}</button>
 
 <ng-template #Call1>
-  <h2 mat-dialog-title>{{ '#LDS#Advanced search' | translate }}</h2>
+  <h1 mat-dialog-title>{{ '#LDS#Advanced search' | translate }}</h1>
   <mat-dialog-content>
     <div data-imx-identifier="Container9" *ngIf="showaudit">
       {{ (showfor('Requester') ? '#LDS#Select identity' : '#LDS#Select approver') | translate }}:
@@ -23,8 +23,8 @@
       </div>
     </div>
   </mat-dialog-content>
-  <mat-dialog-actions align="end">
-    <button mat-dialog-close data-imx-identifier="Reset" mat-raised-button (click)="Button1()">{{ '#LDS#Reset' | translate }}</button>
-    <button mat-dialog-close data-imx-identifier="Search" mat-raised-button (click)="Button2()">{{ '#LDS#Search' | translate }}</button>
+  <mat-dialog-actions>
+    <button mat-dialog-close data-imx-identifier="Reset" mat-flat-button (click)="Button1()">{{ '#LDS#Reset' | translate }}</button>
+    <button mat-dialog-close data-imx-identifier="Search" mat-flat-button (click)="Button2()">{{ '#LDS#Search' | translate }}</button>
   </mat-dialog-actions>
 </ng-template>

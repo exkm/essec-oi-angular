@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,8 +24,8 @@
  *
  */
 
-import { ListReportContentData, PortalReportData } from 'imx-api-rps';
-import { CollectionLoadParameters, DataModel, EntitySchema, ExtendedTypedEntityCollection, GroupInfoData } from 'imx-qbm-dbts';
+import { ListReportContentData, PortalReportData } from '@imx-modules/imx-api-rps';
+import { CollectionLoadParameters, DataModel, EntitySchema, ExtendedTypedEntityCollection, GroupInfoData } from '@imx-modules/imx-qbm-dbts';
 import { DataSourceToolbarExportMethod } from 'qbm';
 
 /**
@@ -64,5 +64,5 @@ export interface ListReportDataProvider {
    * @param parameters navigation parameters
    * @returns the correct export function
    */
-  exportReports?: (parameters: CollectionLoadParameters) => DataSourceToolbarExportMethod;
+  exportReports?: () => DataSourceToolbarExportMethod;
 }

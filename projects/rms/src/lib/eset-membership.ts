@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,9 +24,15 @@
  *
  */
 
-import { CollectionLoadParameters, ExtendedTypedEntityCollection, TypedEntity, EntityCollectionData, EntitySchema, IEntity, DataModel } from 'imx-qbm-dbts';
-import { BaseMembership} from 'qer';
+import {
+  CollectionLoadParameters,
+  EntityCollectionData,
+  EntitySchema,
+  ExtendedTypedEntityCollection,
+  TypedEntity,
+} from '@imx-modules/imx-qbm-dbts';
 import { ImxTranslationProviderService, imx_SessionService } from 'qbm';
+import { BaseMembership } from 'qer';
 import { RmsApiService } from './rms-api-client.service';
 
 export class EsetMembership extends BaseMembership {
@@ -34,8 +40,8 @@ export class EsetMembership extends BaseMembership {
 
   constructor(
     private readonly api: RmsApiService,
-    readonly session: imx_SessionService,
-    readonly translator: ImxTranslationProviderService
+    private readonly session: imx_SessionService,
+    private readonly translator: ImxTranslationProviderService,
   ) {
     super(api, session, translator);
     this.setRoleName('ESet', 'UID_ESet');
@@ -49,10 +55,9 @@ export class EsetMembership extends BaseMembership {
     return false;
   }
 
-
   public getPrimaryMembers(
     uid: string,
-    navigationstate: CollectionLoadParameters
+    navigationstate: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, any>> {
     throw new Error('System roles do not allow primary memberships.');
   }

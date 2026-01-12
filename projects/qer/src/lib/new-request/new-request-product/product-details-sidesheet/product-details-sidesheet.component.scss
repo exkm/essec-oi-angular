@@ -1,49 +1,20 @@
 @import '@elemental-ui/core/src/styles/_palette.scss';
+@import 'base/mixins';
 @import '../../new-request-global.scss';
-
-@mixin imx-flex-column-container {
-  display: flex;
-  flex-direction: column;
-}
 
 :host {
   .eui-sidesheet-content {
-    @include imx-flex-column-container();
+    @include flex-column-container();
 
     h2 {
       margin-bottom: 20px;
     }
 
-    .imx-helper-alert {
-      @include EUI-Elevation-1;
-      margin-bottom: 16px;
-    }
-
-    .mat-card {
-      @include imx-flex-column-container();
-      overflow: hidden;
+    .mat-mdc-card {
+      @include flex-column-container($overflow: hidden);
+      @include eui-elevation-1;
       margin-bottom: 20px;
       padding-top: 8px;
-      @include EUI-Elevation-1;
-
-      ::ng-deep .mat-tab-group {
-        flex-grow: 1;
-        overflow: auto;
-
-        .mat-tab-header {
-          background-color: transparent;
-        }
-
-        .mat-tab-body-content {
-          @include imx-flex-column-container();
-
-          .tab-container {
-            flex: 1;
-            overflow: auto;
-            @include imx-flex-column-container();
-          }
-        }
-      }
     }
   }
 
@@ -51,14 +22,8 @@
     display: flex;
 
     .details-image {
-      width: 30%;
-      margin-top: 10px;
-    }
-
-    .details-image {
-      margin: 16px auto;
+      margin: 16px 0 16px auto;
       max-width: 30%;
-
       img {
         width: 100%;
       }
@@ -84,6 +49,7 @@
           margin: 8px 0;
           // preserve line breaks in source data
           text-wrap-mode: wrap;
+          word-break: break-word;
           white-space-collapse: preserve-breaks;
         }
 
@@ -105,10 +71,6 @@
 
 // Theming
 :host {
-  mat-card {
-    border: 1px solid $color-gray-20;
-  }
-
   .details-label {
     color: $color-gray-60;
   }
@@ -120,10 +82,6 @@
 
 .eui-dark-theme {
   :host {
-    mat-card {
-      border: 1px solid $color-gray-60;
-    }
-
     .details-label {
       color: $color-gray-20;
     }
@@ -136,10 +94,6 @@
 
 .eui-contrast-theme {
   :host {
-    mat-card {
-      border: 1px solid $color-gray-80;
-    }
-
     .details-label {
       color: $color-gray-0;
     }

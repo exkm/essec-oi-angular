@@ -1,18 +1,35 @@
-<h2 class="mat-headline">
+<h2 class="mat-headline-5">
   <span>{{ '#LDS#Heading Saved for Later' | translate }}</span>
   <imx-help-contextual></imx-help-contextual>
 </h2>
 
 <div class="imx-itshop-content">
-  <mat-card>
-    <imx-cart-items #cartItems [shoppingCart]="shoppingCart" (dataChange)="getData()" (selectionChange)="selectionChanged($event)" [forLater]="true"> </imx-cart-items>
+  <mat-card class="imx-card-fill">
+    <imx-cart-items
+      #cartItems
+      [shoppingCart]="shoppingCart"
+      (dataChange)="getData()"
+      (selectionChange)="selectionChanged($event)"
+      [forLater]="true"
+    >
+    </imx-cart-items>
   </mat-card>
   <div class="imx-toolbar">
-    <button mat-stroked-button data-imx-identifier="for-later-button-actions-menu-trigger" title="{{ '#LDS#Actions' | translate }}" [matMenuTriggerFor]="ToolbarButton1">
+    <button
+      mat-stroked-button
+      data-imx-identifier="for-later-button-actions-menu-trigger"
+      title="{{ '#LDS#Actions' | translate }}"
+      [matMenuTriggerFor]="ToolbarButton1"
+    >
       <eui-icon icon="ellipsisvertical"></eui-icon>
     </button>
     <mat-menu data-imx-identifier="for-later-actions-menu" #ToolbarButton1="matMenu">
-      <button data-imx-identifier="for-later-menu-go-to-shopping-cart" title="{{ '#LDS#Shows your shopping cart' | translate }}" mat-menu-item [routerLink]="['..']">
+      <button
+        data-imx-identifier="for-later-menu-go-to-shopping-cart"
+        title="{{ '#LDS#Shows your shopping cart' | translate }}"
+        mat-menu-item
+        [routerLink]="['..']"
+      >
         {{ '#LDS#View shopping cart' | translate }}
       </button>
       <mat-divider></mat-divider>
@@ -37,6 +54,7 @@
     </mat-menu>
     <button
       mat-stroked-button
+      class="imx-button-icon-14"
       color="warn"
       title="{{ '#LDS#Deletes all products from your Saved for Later list.' | translate }}"
       data-imx-identifier="for-later-button-delete-all"

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -28,14 +28,18 @@ import { ActivatedRouteSnapshot, DefaultUrlSerializer, ParamMap, Params } from '
 
 export class QueryParametersHandler {
   public get path(): string {
-    return this.lastPath || this.route?.routeConfig?.path;
+    return this.lastPath || (this.route?.routeConfig?.path ?? '');
   }
 
   private readonly urlSerializer = new DefaultUrlSerializer();
   private readonly queryParametersCollection: ParamMap[] = [];
   private readonly lastPath: string;
 
-  constructor(search?: string, private readonly route?: ActivatedRouteSnapshot, lastUrl?: string) {
+  constructor(
+    search?: string,
+    private readonly route?: ActivatedRouteSnapshot,
+    lastUrl?: string,
+  ) {
     if (lastUrl) {
       const lastLocation = lastUrl.split('?');
 
@@ -52,7 +56,7 @@ export class QueryParametersHandler {
     }
   }
 
-  public GetQueryParameters(filter: (name: string) => boolean = null): Params {
+  public GetQueryParameters(filter: (name: string) => boolean = null as any): Params | null {
     const outparams: { [id: string]: any } = {};
     this.queryParametersCollection.forEach((params) => {
       if (params.keys) {
@@ -63,6 +67,6 @@ export class QueryParametersHandler {
           });
       }
     });
-    return Object.keys(outparams).length > 0 ? outparams : undefined;
+    return Object.keys(outparams).length > 0 ? outparams : null;
   }
 }

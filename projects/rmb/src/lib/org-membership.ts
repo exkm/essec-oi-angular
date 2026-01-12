@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,9 +24,15 @@
  *
  */
 
-import { CollectionLoadParameters, ExtendedTypedEntityCollection, TypedEntity, EntityCollectionData, EntitySchema, IEntity, DataModel } from 'imx-qbm-dbts';
+import {
+  CollectionLoadParameters,
+  EntityCollectionData,
+  EntitySchema,
+  ExtendedTypedEntityCollection,
+  TypedEntity,
+} from '@imx-modules/imx-qbm-dbts';
+import { ImxTranslationProviderService, imx_SessionService } from 'qbm';
 import { BaseMembership } from 'qer';
-import { DynamicMethod, ImxTranslationProviderService, imx_SessionService } from 'qbm';
 import { RmbApiService } from './rmb-api-client.service';
 
 // do not inherit from BaseMembership because classes cannot inherit across modules :-(
@@ -51,7 +57,7 @@ export class OrgMembership extends BaseMembership {
 
   public getPrimaryMembers(
     uid: string,
-    navigationstate: CollectionLoadParameters
+    navigationstate: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, any>> {
     return this.api.typedClient.PortalRolesConfigOrgPrimarymembers.Get(uid, navigationstate);
   }

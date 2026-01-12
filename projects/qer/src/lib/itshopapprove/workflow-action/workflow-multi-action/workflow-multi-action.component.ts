@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,12 +26,12 @@
 
 import { Component, Input, OnInit } from '@angular/core';
 import { UntypedFormGroup } from '@angular/forms';
+import { ValType } from '@imx-modules/imx-qbm-dbts';
 import { BaseCdr, BaseReadonlyCdr, BulkItem, BulkItemStatus, BusyService } from 'qbm';
-import { DecisionStepSevice } from '../../decision-step.service';
-import { WorkflowActionEdit } from '../workflow-action-edit.interface';
 import { Approval } from '../../approval';
 import { ApprovalsService } from '../../approvals.service';
-import { ValType } from 'imx-qbm-dbts';
+import { DecisionStepSevice } from '../../decision-step.service';
+import { WorkflowActionEdit } from '../workflow-action-edit.interface';
 
 /**
  * @ignore since this is only an internal component.
@@ -75,7 +75,10 @@ export class WorkflowMultiActionComponent implements OnInit {
    */
   public busyService = new BusyService();
 
-  constructor(private readonly stepService: DecisionStepSevice, private readonly approvalService: ApprovalsService) {}
+  constructor(
+    private readonly stepService: DecisionStepSevice,
+    private readonly approvalService: ApprovalsService,
+  ) {}
 
   /**
    * @ignore since this is only an internal component
@@ -85,7 +88,7 @@ export class WorkflowMultiActionComponent implements OnInit {
   public async ngOnInit(): Promise<void> {
     const isBusy = this.busyService.beginBusy();
     try {
-      this.requests = await Promise.all(this.data.requests.map(async (item) => this.buildSingleItem(item)));
+      this.requests = await Promise.all(this.data.requests.map(async (item) => this.buildSingleItem(item as Approval)));
     } finally {
       isBusy.endBusy();
     }
@@ -103,47 +106,57 @@ export class WorkflowMultiActionComponent implements OnInit {
     bulkItem.status = bulkItem.valid ? BulkItemStatus.valid : BulkItemStatus.unknown;
   }
 
-  private async buildSingleItem(item: Approval): Promise<BulkItem> {
+  private async buildSingleItem(approval: Approval): Promise<BulkItem> {
     const bulkItem: BulkItem = {
-      entity: item,
-      additionalInfo: item.OrderState.Column.GetDisplayValue(),
+      entity: approval,
+      additionalInfo: approval.OrderState.Column.GetDisplayValue(),
       properties: [],
       status: BulkItemStatus.valid,
     };
 
     if (this.data.showValidDate) {
-      if (this.data.showValidDate.validFrom) {
-        bulkItem.properties.push(new BaseReadonlyCdr(item.ValidFrom.Column));
+      if (
+        (this.data.showValidDate.validFrom && approval.ValidFrom.Column.GetValue() !== '') ||
+        approval.ValidFrom.GetMetadata().CanEdit()
+      ) {
+        bulkItem.properties.push(new BaseCdr(approval.ValidFrom.Column));
       }
-      if (this.data.showValidDate.validUntil && item.OrderState.value !== 'OrderProlongate') {
-        bulkItem.properties.push(new BaseReadonlyCdr(item.ValidUntil.Column));
+      if (
+        (this.data.showValidDate.validUntil &&
+          approval.ValidUntil.Column.GetValue() !== '' &&
+          approval.OrderState.value !== 'OrderProlongate') ||
+        approval.ValidUntil.GetMetadata().CanEdit()
+      ) {
+        bulkItem.properties.push(new BaseCdr(approval.ValidUntil.Column));
       }
     }
 
-    if (item.ValidUntilProlongation?.value && item.OrderState.value === 'OrderProlongate') {
-      bulkItem.properties.push(new BaseCdr(item.ValidUntilProlongation.Column));
+    if (approval.ValidUntilProlongation?.value && approval.OrderState.value === 'OrderProlongate') {
+      bulkItem.properties.push(new BaseCdr(approval.ValidUntilProlongation.Column));
     }
 
-    const step = this.stepService.getCurrentStepCdr(item, item.pwoData, '#LDS#Current approval step');
-    if (step != null) {
-      bulkItem.properties.unshift(step);
+    if (approval.pwoData) {
+      const step = this.stepService.getCurrentStepCdr(approval, approval.pwoData, '#LDS#Current approval step');
+      if (step != null) {
+        bulkItem.properties.unshift(step);
+      }
+
+      const cRule = this.stepService.getAdditionalInfoCdr(approval, approval.pwoData, '#LDS#Compliance rule');
+      if (cRule != null) {
+        bulkItem.properties.unshift(cRule);
+      }
     }
 
-    const cRule = this.stepService.getAdditionalInfoCdr(item, item.pwoData, '#LDS#Compliance rule');
-    if (cRule != null) {
-      bulkItem.properties.unshift(cRule);
-    }
-
-    if (item.parameterColumns) {
-      const entityWrapper = await this.approvalService.getExtendedEntity(item.key);
+    if (approval.parameterColumns) {
+      const entityWrapper = await this.approvalService.getExtendedEntity(approval.key);
       const interactiveColumns = entityWrapper.parameterCategoryColumns.map((item) => item.column);
       interactiveColumns.forEach((pCol) => {
-          pCol.ColumnChanged.subscribe(() => {
-            const originalColumn = item.parameterColumns.find((elem) => elem.ColumnName === pCol.ColumnName);
-            if (originalColumn && originalColumn.GetMetadata().CanEdit()) {
-              originalColumn.PutValue(pCol.GetType() === ValType.Date ? new Date(pCol.GetValue()) : pCol.GetValue());
-            }
-          });
+        pCol.ColumnChanged.subscribe(() => {
+          const originalColumn = approval.parameterColumns.find((elem) => elem.ColumnName === pCol.ColumnName);
+          if (originalColumn && originalColumn.GetMetadata().CanEdit()) {
+            originalColumn.PutValue(pCol.GetType() === ValType.Date ? new Date(pCol.GetValue()) : pCol.GetValue());
+          }
+        });
         bulkItem.properties.push(this.data.approve ? new BaseCdr(pCol) : new BaseReadonlyCdr(pCol));
       });
     }
@@ -153,10 +166,10 @@ export class WorkflowMultiActionComponent implements OnInit {
         {
           title: this.data.workflow.title,
           placeholder: this.data.workflow.placeholder,
-          entities: this.data.workflow.data[item.key],
+          entities: this.data.workflow.data[approval.key],
           selectionChange: (entity) => {
-            if (item.updateDirectDecisionTarget) {
-              item.updateDirectDecisionTarget(entity);
+            if (approval.updateDirectDecisionTarget) {
+              approval.updateDirectDecisionTarget(entity);
             }
           },
         },

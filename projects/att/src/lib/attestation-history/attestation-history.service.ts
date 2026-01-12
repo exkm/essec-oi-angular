@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,7 +26,9 @@
 
 import { Injectable } from '@angular/core';
 
+import { AttCaseDataRead, PortalAttestationCase, V2ApiClientMethodFactory } from '@imx-modules/imx-api-att';
 import {
+  CollectionLoadParameters,
   DataModel,
   EntityCollectionData,
   ExtendedTypedEntityCollection,
@@ -36,58 +38,55 @@ import {
   MethodDefinition,
   MethodDescriptor,
   TypedEntityCollectionData,
-} from 'imx-qbm-dbts';
-import { AttCaseDataRead, PortalAttestationCase, V2ApiClientMethodFactory } from 'imx-api-att';
-import { ParameterDataService, ParameterDataLoadParameters } from 'qer';
-import { ApiService } from '../api.service';
-import { AttestationHistoryCase } from './attestation-history-case';
-import { AttestationCaseLoadParameters } from './attestation-case-load-parameters.interface';
+} from '@imx-modules/imx-qbm-dbts';
 import { DataSourceToolbarExportMethod } from 'qbm';
+import { ParameterDataLoadParameters, ParameterDataService } from 'qer';
+import { ApiService } from '../api.service';
+import { AttestationCaseLoadParameters } from './attestation-case-load-parameters.interface';
+import { AttestationHistoryCase } from './attestation-history-case';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AttestationHistoryService {
-  public abortController = new AbortController();
-
-  constructor(private readonly attClient: ApiService, private readonly parameterDataService: ParameterDataService) {}
+  constructor(
+    private readonly attClient: ApiService,
+    private readonly parameterDataService: ParameterDataService,
+  ) {}
 
   public async get(
-    parameters: AttestationCaseLoadParameters
+    parameters?: AttestationCaseLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<PortalAttestationCase, AttCaseDataRead>> {
-    return this.attClient.typedClient.PortalAttestationCase.Get(parameters, { signal: this.abortController.signal });
+    return this.attClient.typedClient.PortalAttestationCase.Get(parameters);
   }
 
-  public async getAttestations(loadParameters?: AttestationCaseLoadParameters): Promise<TypedEntityCollectionData<AttestationHistoryCase> | undefined> {
+  public async getAttestations(loadParameters?: AttestationCaseLoadParameters): Promise<TypedEntityCollectionData<AttestationHistoryCase>> {
     const collection = await this.get(loadParameters);
-    if (!collection) {
-      return undefined;
-    }
     return {
-      tableName: collection?.tableName,
-      totalCount: collection?.totalCount,
-      Data: collection?.Data.map((item: PortalAttestationCase, index: number) => {
+      tableName: collection.tableName,
+      totalCount: collection.totalCount,
+      Data: collection.Data.map((item: PortalAttestationCase, index: number) => {
         const parameterDataContainer = this.parameterDataService.createContainer(
           item.GetEntity(),
-          { ...collection?.extendedData, ...{ index } },
+          { ...collection.extendedData, ...{ index } },
           (parameters) => this.getParameterCandidates(parameters),
-          (treefilterparameter) => this.getFilterTree(treefilterparameter)
+          (treefilterparameter) => this.getFilterTree(treefilterparameter),
         );
 
-        return new AttestationHistoryCase(item, parameterDataContainer, { ...collection?.extendedData, ...{ index } });
+        return new AttestationHistoryCase(item, parameterDataContainer, { ...collection.extendedData, ...{ index } });
       }),
     };
   }
 
-  public exportAttestation(loadParameters: AttestationCaseLoadParameters): DataSourceToolbarExportMethod {
+  public exportAttestation(globalState: CollectionLoadParameters): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = factory.portal_attestation_case_get({ ...loadParameters, withProperties, PageSize, StartIndex: 0 });
+          method = factory.portal_attestation_case_get({ ...navigationState, ...globalState, withProperties, PageSize, StartIndex: 0 });
         } else {
-          method = factory.portal_attestation_case_get({ ...loadParameters, withProperties });
+          method = factory.portal_attestation_case_get({ ...navigationState, ...globalState, withProperties });
         }
         return new MethodDefinition(method);
       },
@@ -107,33 +106,29 @@ export class AttestationHistoryService {
     const { withProperties, groupFilter, search, OrderBy, ...paramsWithoutGroupFilter } = parameters;
     return this.attClient.client.portal_attestation_case_group_get({
       ...paramsWithoutGroupFilter,
-      ...{ withcount: true, filter: parameters.groupFilter },
+      withcount: true,
+      filter: [...(parameters.groupFilter || []), ...(parameters.filter || [])],
     });
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 
   private async getParameterCandidates(parameters: ParameterDataLoadParameters): Promise<EntityCollectionData> {
     return this.attClient.client.portal_attestation_case_parameter_candidates_post(
       parameters.columnName,
-      parameters.fkTableName,
-      parameters.diffData,
-      parameters
+      parameters.fkTableName || '',
+      parameters.diffData || {},
+      parameters,
     );
   }
 
   private async getFilterTree(parameters: ParameterDataLoadParameters): Promise<FilterTreeData> {
     return this.attClient.client.portal_attestation_case_parameter_candidates_filtertree_post(
       parameters.columnName,
-      parameters.fkTableName,
-      parameters.diffData,
+      parameters.fkTableName || '',
+      parameters.diffData || {},
       {
         ...parameters,
         parentkey: parameters.ParentKey,
-      }
+      },
     );
   }
 }

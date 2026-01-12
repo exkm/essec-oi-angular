@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,37 +24,40 @@
  *
  */
 
-import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
-import { EntityData } from 'imx-qbm-dbts';
+import { Component, Input, OnChanges, SimpleChanges } from '@angular/core';
+import { EntityData } from '@imx-modules/imx-qbm-dbts';
 import { DecisionHistoryService } from '../decision-history.service';
 
+import { TranslateService } from '@ngx-translate/core';
 import { ApproverContainer } from './approver-container';
 import { WorkflowHistoryItemWrapper } from './workflow-history-item-wrapper';
-import { TranslateService } from '@ngx-translate/core';
 
 @Component({
   selector: 'imx-decision-history',
   templateUrl: './decision-history.component.html',
-  styleUrls: ['./decision-history.component.scss']
+  styleUrls: ['./decision-history.component.scss'],
 })
 export class DecisionHistoryComponent implements OnChanges {
   @Input() public approverContainer: ApproverContainer;
   @Input() public workflow: WorkflowHistoryItemWrapper[];
 
-  public approverAdditionalInfo: {[key:string]: {[key:string]: {string}}} = {};
+  public approverAdditionalInfo: { [key: string]: { [key: string]: { string } } } = {};
 
-  public approverNow:{ display: string; data: EntityData[] }[] = [];
-  public approverFuture:{ display: string; data: EntityData[] }[] = [];
+  public approverNow: { display: string; data: EntityData[] }[] = [];
+  public approverFuture: { display: string; data: EntityData[] }[] = [];
   constructor(
     public readonly decisionHistory: DecisionHistoryService,
     public translate: TranslateService,
-  ) { }
+  ) {}
 
   public ngOnChanges(changes: SimpleChanges): void {
-    if(changes.approverContainer){
+    if (changes.approverContainer) {
       this.approverFuture = this.approverContainer?.getApproverSortedByStep();
       this.approverNow = this.approverContainer?.getApproverSortedByStep(false);
-      this.approverAdditionalInfo = this.approverContainer?.getApproverAdditionalInfo(this.approverNow, this.translate.instant('#LDS#Compliance rule'));
+      this.approverAdditionalInfo = this.approverContainer?.getApproverAdditionalInfo(
+        this.approverNow,
+        this.translate.instant('#LDS#Compliance rule'),
+      );
     }
   }
 }

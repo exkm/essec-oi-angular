@@ -1,4 +1,4 @@
-<h2 *ngIf="!isEmpty" class="mat-headline">
+<h2 *ngIf="!isEmpty" class="mat-headline-5">
   <span>{{ '#LDS#Heading Shopping Cart' | translate }}</span>
   <imx-help-contextual></imx-help-contextual>
 </h2>
@@ -14,41 +14,75 @@
 
       <mat-form-field appearance="outline" *ngIf="shoppingCartCandidates.length > 3; else shoppingCartSelectRadioGroup">
         <mat-label>{{ '#LDS#Shopping cart' | translate }}</mat-label>
-        <mat-select [(ngModel)]="selectedItshopCart" (selectionChange)="getData(false)" data-imx-identifier="shoppingCart-select-cart-select" class="imx-itshop-info">
-          <mat-option *ngFor="let item of shoppingCartCandidates; let i = index" [value]="item" [attr.data-imx-identifier]="'shoppingCarts-option-' + (i + 1)">
+        <mat-select
+          [(ngModel)]="selectedItshopCart"
+          (selectionChange)="getData(false)"
+          data-imx-identifier="shoppingCart-select-cart-select"
+          class="imx-itshop-info"
+        >
+          <mat-option
+            *ngFor="let item of shoppingCartCandidates; let i = index"
+            [value]="item"
+            [attr.data-imx-identifier]="'shoppingCarts-option-' + (i + 1)"
+          >
             <ng-container *ngTemplateOutlet="shoppingCartDisplay; context: { $implicit: item }"></ng-container>
           </mat-option>
         </mat-select>
       </mat-form-field>
 
       <ng-template #shoppingCartSelectRadioGroup>
-        <mat-radio-group [(ngModel)]="selectedItshopCart" (change)="getData(false)" data-imx-identifier="shoppingCart-select-cart-radioGroup" class="imx-itshop-info">
-          <mat-radio-button *ngFor="let item of shoppingCartCandidates; let i = index" [value]="item" [attr.data-imx-identifier]="'shoppingCarts-radio-' + (i + 1)">
+        <mat-radio-group
+          [(ngModel)]="selectedItshopCart"
+          (change)="getData(false)"
+          data-imx-identifier="shoppingCart-select-cart-radioGroup"
+          class="imx-itshop-info"
+        >
+          <mat-radio-button
+            *ngFor="let item of shoppingCartCandidates; let i = index"
+            [value]="item"
+            [attr.data-imx-identifier]="'shoppingCarts-radio-' + (i + 1)"
+          >
             <ng-container *ngTemplateOutlet="shoppingCartDisplay; context: { $implicit: item }"></ng-container>
           </mat-radio-button>
         </mat-radio-group>
       </ng-template>
 
-      <ng-template #shoppingCartDisplay let-item> {{ '#LDS#Shopping cart' | translate }}:&nbsp;{{ item.DocumentNumber.value }} </ng-template>
+      <ng-template #shoppingCartDisplay let-item>
+        {{ '#LDS#Shopping cart' | translate }}:&nbsp;{{ item.DocumentNumber.value }}
+      </ng-template>
     </ng-container>
   </div>
   <div class="imx-shoppingcart-top-right-container">
     <eui-alert *ngIf="shoppingCart?.hasErrors" [dismissable]="false" type="error" class="mat-elevation-z0">
-      <eui-alert-header class="mat-elevation-z0">{{ '#LDS#At least one product in your shopping cart cannot be requested.' | translate }}</eui-alert-header>
+      <eui-alert-header class="mat-elevation-z0">{{
+        '#LDS#At least one product in your shopping cart cannot be requested.' | translate
+      }}</eui-alert-header>
     </eui-alert>
     <eui-alert *ngIf="shoppingCart?.hasWarnings" [dismissable]="false" type="warning" class="mat-elevation-z0">
-      <eui-alert-header class="mat-elevation-z0">{{ '#LDS#At least one product in your shopping cart has issues.' | translate }}</eui-alert-header>
+      <eui-alert-header class="mat-elevation-z0">{{
+        '#LDS#At least one product in your shopping cart has issues.' | translate
+      }}</eui-alert-header>
     </eui-alert>
   </div>
 </div>
 
 <ng-container *ngIf="!isEmpty && selectedItshopCart && shoppingCart">
-  <div class="imx-itshop-content" *ngIf="selectedItshopCart.CheckStatus.value === 0; else shoppingCartIsBeingProcessed">
-    <mat-card>
-      <imx-cart-items #cartItems (dataChange)="getData($event)" (selectionChange)="selectionChanged($event)" [shoppingCart]="shoppingCart"></imx-cart-items>
+  <div class="imx-itshop-content">
+    <mat-card class="imx-card-fill">
+      <imx-cart-items
+        #cartItems
+        (dataChange)="getData($event)"
+        (selectionChange)="selectionChanged($event)"
+        [shoppingCart]="shoppingCart"
+      ></imx-cart-items>
     </mat-card>
     <div class="imx-toolbar">
-      <button mat-stroked-button data-imx-identifier="shoppingcart-actions-button" title="{{ '#LDS#Actions' | translate }}" [matMenuTriggerFor]="actionsMenu">
+      <button
+        mat-stroked-button
+        data-imx-identifier="shoppingcart-actions-button"
+        title="{{ '#LDS#Actions' | translate }}"
+        [matMenuTriggerFor]="actionsMenu"
+      >
         <eui-icon icon="ellipsisvertical"></eui-icon>
       </button>
       <mat-menu data-imx-identifier="imx-table-actions" #bulkActionToolbar="matMenu">
@@ -84,11 +118,11 @@
         </button>
       </mat-menu>
       <button
-        mat-raised-button
+        mat-flat-button
         color="primary"
         data-imx-identifier="shoppingcart-submit-button"
         (click)="submitShoppingCart()"
-        [disabled]="shoppingCart.totalCount === 0 || shoppingCart.hasErrors || !!selectedItems?.length || !!busyService.overlayRefs?.length"     
+        [disabled]="shoppingCart.totalCount === 0 || shoppingCart.hasErrors || !!selectedItems?.length || !!busyService.overlayRefs?.length"
       >
         {{ '#LDS#Submit' | translate }}
       </button>
@@ -96,10 +130,10 @@
         <button
           *ngIf="shoppingCart.totalCount > 0"
           data-imx-identifier="shoppingcart-check-cart-button"
-          [disabled]="selectedItems?.length > 0"
           title="{{ '#LDS#Checks your request for possible errors' | translate }}"
           mat-menu-item
           (click)="validate()"
+          [disabled]="!!selectedItems?.length"
         >
           {{ '#LDS#Check shopping cart' | translate }}
         </button>
@@ -130,7 +164,7 @@
           {{ '#LDS#Create product bundle' | translate }}
         </button>
         <button
-          *ngIf="cartItems?.forLater; else moveToLater"
+          *ngIf="cartItems?.forLater; else moveToLater2"
           mat-menu-item
           data-imx-identifier="imx-table-actions-move-menu"
           [disabled]="!cartItems?.itemsCanBeMoved()"
@@ -139,7 +173,7 @@
         >
           {{ '#LDS#Move to shopping cart' | translate }}
         </button>
-        <ng-template #moveToLater>
+        <ng-template #moveToLater2>
           <button
             mat-menu-item
             data-imx-identifier="imx-table-actions-move-menu"
@@ -162,7 +196,7 @@
         <button
           data-imx-identifier="imx-table-actions-edit-menu"
           [disabled]="!cartItems?.itemsCanBeEdited()"
-          title="{{ '#LDS#Lets you edit common request properties for the selected products' | translate }}"
+          title="{{ '#LDS#Opens common request properties for the selected products for editing' | translate }}"
           mat-menu-item
           (click)="cartItems?.editSelectedItems()"
         >

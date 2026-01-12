@@ -1,19 +1,18 @@
-<div eui-sidesheet-content>
+<div class="imx-sidesheet-content__overflow">
   <imx-requestinfo [request]="data.pwo" [isApproval]="true">
     <ng-container info>
       <eui-alert
-        *ngIf="data.itShopConfig.ApprovalThreshold !== 0 && hasPeerGroupAnalysis && data.pwo.PeerGroupFactor.value !== -1"
-        class="helper-alert"
+        *ngIf="data.itShopConfig?.ApprovalThreshold !== 0 && hasPeerGroupAnalysis && data.pwo.PeerGroupFactor.value !== -1"
         type="info"
-        condensed="true"
+        [condensed]="true"
         [colored]="true"
         [dismissable]="true"
       >
-        <span *ngIf="data.pwo.PeerGroupFactor.value >= data.itShopConfig.ApprovalThreshold" translate>
-          #LDS#Based on the peer group analysis, it is recommended that you approve this request.
+        <span *ngIf="(data.pwo?.PeerGroupFactor?.value || 0) >= (data.itShopConfig?.ApprovalThreshold || 0)" translate>
+          {{ LdsKeyApprove }}
         </span>
-        <span *ngIf="data.pwo.PeerGroupFactor.value < data.itShopConfig.ApprovalThreshold" translate>
-          #LDS#Based on the peer group analysis, it is recommended that you deny this request.
+        <span *ngIf="(data.pwo?.PeerGroupFactor?.value || 0) < (data.itShopConfig?.ApprovalThreshold || 0)" translate>
+          {{ LdsKeyDeny }}
         </span>
       </eui-alert>
     </ng-container>
@@ -33,8 +32,17 @@
   </button> -->
 
   <ng-container *ngIf="!data.fromInquiry">
-    <button mat-stroked-button data-imx-identifier="approvals-sidesheet-button-approve" (click)="actionService.approve([data.pwo])">{{ '#LDS#Approve' | translate }}</button>
-    <button mat-stroked-button data-imx-identifier="approvals-sidesheet-button-deny" (click)="actionService.deny([data.pwo])">{{ '#LDS#Deny' | translate }}</button>
+    <button
+      mat-flat-button
+      color="primary"
+      data-imx-identifier="approvals-sidesheet-button-approve"
+      (click)="actionService.approve([data.pwo], currentUserId)"
+    >
+      {{ '#LDS#Approve' | translate }}
+    </button>
+    <button mat-flat-button color="warn" data-imx-identifier="approvals-sidesheet-button-deny" (click)="actionService.deny([data.pwo])">
+      {{ '#LDS#Deny' | translate }}
+    </button>
     <button
       mat-stroked-button
       *ngIf="data.pwo.canRerouteDecision(currentUserId)"
@@ -55,7 +63,7 @@
     </button>
     <button
       mat-stroked-button
-      *ngIf="data.pwo.canDelegateDecision(currentUserId)"
+      *ngIf="data.pwo.canDelegateDecision(data.isUserEscalationApprover ? '' : currentUserId)"
       data-imx-identifier="approvals-sidesheet-button-delegate-approval"
       title="{{ '#LDS#Delegates the approval for this request to another identity' | translate }}"
       (click)="actionService.delegateDecisions([data.pwo])"
@@ -91,14 +99,14 @@
       {{ '#LDS#Escalate approval' | translate }}
     </button>
     <button
-    mat-stroked-button
-    *ngIf="data.pwo.CanAskForHelp.value"
-    data-imx-identifier="approvals-sidesheet-button-ask-for-helpl"
-    title="{{ '#LDS#Sends an inquiry about this request to an identity' | translate }}"
-    (click)="actionService.askForHelp([data.pwo],currentUserId)"
-  >
-    {{ '#LDS#Send inquiry' | translate }}
-  </button>
+      mat-stroked-button
+      *ngIf="data.pwo.CanAskForHelp.value"
+      data-imx-identifier="approvals-sidesheet-button-ask-for-helpl"
+      title="{{ '#LDS#Sends an inquiry about this request to an identity' | translate }}"
+      (click)="actionService.askForHelp([data.pwo], currentUserId)"
+    >
+      {{ '#LDS#Send inquiry' | translate }}
+    </button>
 
     <button
       mat-stroked-button
@@ -122,7 +130,7 @@
   </ng-container>
 
   <button
-    mat-raised-button
+    mat-flat-button
     *ngIf="data.fromInquiry"
     color="primary"
     data-imx-identifier="approvals-sidesheet-button-escalate-approval"

@@ -1,18 +1,18 @@
 <imx-mast-head></imx-mast-head>
 
 <div class="pagecontent">
-  <h2 class="mat-headline">{{ '#LDS#Heading Confirm Email Address' | translate }}</h2>
-
-  <imx-usermessage></imx-usermessage>
+  <h2 class="mat-headline-5">{{ '#LDS#Heading Confirm Email Address' | translate }}</h2>
 
   <mat-spinner *ngIf="busy"></mat-spinner>
 
   <ng-container *ngIf="!busy">
     <eui-alert>{{ ldsText | translate }}</eui-alert>
-    <div class="button-bar">
-      <button mat-raised-button *ngIf="hasFormat && !hasProblems" (click)="resendMail()">{{ '#LDS#Send confirmation email again' | translate }}</button>
+    <div class="imx-button-bar-transparent">
+      <button mat-flat-button *ngIf="hasFormat && !hasProblems" (click)="resendMail()">
+        {{ '#LDS#Send confirmation email again' | translate }}
+      </button>
 
-      <button mat-raised-button color="primary" *ngIf="data?.ApprovalState == 1" (click)="confirmEMail()">
+      <button mat-flat-button color="primary" *ngIf="data?.ApprovalState == 1" (click)="confirmEMail()">
         {{ '#LDS#Confirm email address' | translate }}
       </button>
     </div>

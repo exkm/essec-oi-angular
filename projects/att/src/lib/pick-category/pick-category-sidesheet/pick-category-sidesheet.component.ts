@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,41 +24,38 @@
  *
  */
 
-import { Component, Inject, OnInit, ViewChild } from '@angular/core';
-import { EuiSidesheetService, EUI_SIDESHEET_DATA } from '@elemental-ui/core';
+import { Component, Inject, OnInit } from '@angular/core';
+import { EUI_SIDESHEET_DATA, EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
-import { PortalPickcategory, PortalPickcategoryItems } from 'imx-api-qer';
-import { CollectionLoadParameters, DisplayColumns, TypedEntity } from 'imx-qbm-dbts';
+import { PortalPickcategory, PortalPickcategoryItems } from '@imx-modules/imx-api-qer';
+import { CollectionLoadParameters, DisplayColumns, EntitySchema, TypedEntity, TypedEntityCollectionData } from '@imx-modules/imx-qbm-dbts';
 
+import { UntypedFormGroup } from '@angular/forms';
 import {
   BaseCdr,
-  BusyService,
+  calculateSidesheetWidth,
   ClassloggerService,
   ConfirmationService,
-  DataSourceToolbarSettings,
-  DataSourceWrapper,
-  DataTableComponent,
+  DataViewInitParameters,
+  DataViewSource,
   SnackBarService,
 } from 'qbm';
 import { PickCategorySelectIdentitiesComponent } from '../pick-category-select-identities/pick-category-select-identities.component';
 import { PickCategoryService } from '../pick-category.service';
-import { UntypedFormGroup } from '@angular/forms';
 
 @Component({
   selector: 'imx-pick-category-sidesheet',
   templateUrl: './pick-category-sidesheet.component.html',
   styleUrls: ['./pick-category-sidesheet.component.scss'],
+  providers: [DataViewSource],
 })
 export class PickCategorySidesheetComponent implements OnInit {
-  public readonly dstWrapper: DataSourceWrapper<PortalPickcategoryItems>;
   public readonly form = new UntypedFormGroup({});
-  public dstSettings: DataSourceToolbarSettings;
   public selectedPickedItems: PortalPickcategoryItems[] = [];
   public displayNameCdr: any;
-  public busyService = new BusyService();
-
-  @ViewChild(DataTableComponent) private table: DataTableComponent<TypedEntity>;
+  public entitySchema: EntitySchema;
+  public DisplayColumns = DisplayColumns;
 
   private uidPickCategory: string;
 
@@ -72,54 +69,37 @@ export class PickCategorySidesheetComponent implements OnInit {
     private readonly confirmationService: ConfirmationService,
     private readonly pickCategoryService: PickCategoryService,
     private readonly translate: TranslateService,
-    private readonly logger: ClassloggerService
+    private readonly logger: ClassloggerService,
+    public dataSource: DataViewSource<PortalPickcategoryItems>,
   ) {
-    const entitySchema = this.pickCategoryService.pickcategoryItemsSchema;
-
-    this.dstWrapper = new DataSourceWrapper(
-      (state, requestOpts, isInitial) =>
-        isInitial
-          ? Promise.resolve({ totalCount: 0, Data: [] })
-          : this.pickCategoryService.getPickCategoryItems(this.uidPickCategory, state, requestOpts),
-      [entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]],
-      entitySchema
-    );
+    this.entitySchema = this.pickCategoryService.pickcategoryItemsSchema;
   }
 
   public async ngOnInit(): Promise<void> {
     this.uidPickCategory = this.data.pickCategory.GetEntity()?.GetKeys()?.join(',');
     this.displayNameCdr = new BaseCdr(this.data.pickCategory.DisplayName.Column, '#LDS#Display name');
     this.displayNameCdr.minLength = 1;
-    await this.getData(undefined);
+    await this.getData();
   }
 
-  public async getData(newState?: CollectionLoadParameters): Promise<void> {
-    const isBusy = this.busyService.beginBusy();
-    try {
-      const dstSettings = await this.dstWrapper.getDstSettings(
-        newState,
-        { signal: this.pickCategoryService.abortController.signal }
-      );
-      if (dstSettings) {
-        this.dstSettings = dstSettings;
-      }
-    } finally {
-      isBusy.endBusy();
-    }
+  public async getData(): Promise<void> {
+    const dataViewInitParameters: DataViewInitParameters<PortalPickcategoryItems> = {
+      execute: (params: CollectionLoadParameters): Promise<TypedEntityCollectionData<PortalPickcategoryItems>> =>
+        this.pickCategoryService.getPickCategoryItems(this.uidPickCategory, params),
+      schema: this.entitySchema,
+      columnsToDisplay: [this.entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]],
+      selectionChange: (selection: Array<PortalPickcategoryItems>) => this.onSelectionChanged(selection),
+    };
+    this.dataSource.init(dataViewInitParameters);
   }
 
   public selectedItemsCanBeDeleted(): boolean {
     return this.selectedPickedItems != null && this.selectedPickedItems.length > 0 && this.data.pickCategory.IsManual.value;
   }
 
-  public onSearch(keywords: string): Promise<void> {
-    this.pickCategoryService.abortCall();
-    return this.getData({ search: keywords });
-  }
-
-  public onSelectionChanged(items: PortalPickcategoryItems[]): void {
+  public onSelectionChanged(items: TypedEntity[]): void {
     this.logger.trace(this, 'selection changed', items);
-    this.selectedPickedItems = items;
+    this.selectedPickedItems = items as PortalPickcategoryItems[];
   }
 
   public async assignPickedItems(): Promise<void> {
@@ -128,16 +108,16 @@ export class PickCategorySidesheetComponent implements OnInit {
         title: await this.translate.get('#LDS#Heading Assign Identities').toPromise(),
         subTitle: this.data.pickCategory.GetEntity().GetDisplay(),
         padding: '0px',
-        width: '700px',
+        width: calculateSidesheetWidth(700, 0.4),
         disableClose: false,
         testId: 'pick-category-select-identities',
-        data: this.dstSettings.dataSource.Data,
+        data: this.dataSource?.data,
       })
       .afterClosed()
       .toPromise();
 
     if (selection && (await this.pickCategoryService.createPickedItems(selection, this.uidPickCategory)) > 0) {
-      await this.getData();
+      this.dataSource.updateState();
     }
   }
 
@@ -149,8 +129,8 @@ export class PickCategorySidesheetComponent implements OnInit {
       })
     ) {
       if ((await this.pickCategoryService.deletePickedItems(this.uidPickCategory, this.selectedPickedItems)) > 0) {
-        await this.getData();
-        this.table?.clearSelection();
+        this.dataSource.updateState();
+        this.dataSource.selection.clear();
       }
     }
   }

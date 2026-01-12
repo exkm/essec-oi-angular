@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,10 +27,10 @@
 import { Component, Input } from '@angular/core';
 import { UntypedFormGroup } from '@angular/forms';
 
-import { PortalTermsofuse } from 'imx-api-qer';
+import { PortalTermsofuse } from '@imx-modules/imx-api-qer';
 
-import { TermsOfUseService } from './terms-of-use.service';
 import { TermsOfUseItem } from './terms-of-use-item';
+import { TermsOfUseService } from './terms-of-use.service';
 
 /**
  * A component for viewing and accepting all {@link PortalTermsofuse|terms of use} related
@@ -57,11 +57,10 @@ export class TermsOfUseListComponent {
 
   constructor(protected readonly termsOfUseService: TermsOfUseService) {}
 
-   /**
+  /**
    * Gets the {@link TermsOfUseItem|TermsOfUseItem} for the given UID_QERTermsOfUse.
    */
   protected getProducts(key: string): TermsOfUseItem[] {
     return this.productItems.filter((product) => product?.UID_QERTermsOfUse?.value === key);
   }
-
 }

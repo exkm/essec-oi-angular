@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -28,7 +28,7 @@ import { Component, OnInit } from '@angular/core';
 import { EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
-import { ManualChangeOperationData, OpsupportUciChangedetail, OpsupportUciChanges } from 'imx-api-uci';
+import { ManualChangeOperationData, OpsupportUciChangedetail, OpsupportUciChanges } from '@imx-modules/imx-api-uci';
 import {
   CollectionLoadParameters,
   DataModel,
@@ -36,9 +36,8 @@ import {
   EntitySchema,
   ExtendedTypedEntityCollection,
   TypedEntity,
-  ValType,
-} from 'imx-qbm-dbts';
-import { DataSourceToolbarFilter, DataSourceToolbarSettings, DataSourceWrapper, MetadataService } from 'qbm';
+} from '@imx-modules/imx-qbm-dbts';
+import { calculateSidesheetWidth, DataSourceToolbarFilter, DataSourceToolbarSettings, DataSourceWrapper, MetadataService } from 'qbm';
 import { UciApiService } from '../uci-api-client.service';
 import { ChangeSidesheetComponent } from './change-sidesheet.component';
 import { ChangeViewService } from './change-view.service';
@@ -60,14 +59,14 @@ export class ChangeViewComponent implements OnInit {
     private readonly uciApi: UciApiService,
     private readonly changeviewService: ChangeViewService,
     private readonly sidesheet: EuiSidesheetService,
-    private readonly metadatasvc: MetadataService
+    private readonly metadatasvc: MetadataService,
   ) {
     this.entitySchema = this.uciApi.typedClient.OpsupportUciChanges.GetSchema();
   }
 
   public async ngOnInit(): Promise<void> {
     const dataModel = await this.getDataModel();
-    this.filterOptions = dataModel.Filters;
+    this.filterOptions = dataModel.Filters ?? [];
 
     // set initial value for state =0 (only pending processes)
     const idx = this.filterOptions.findIndex((elem) => elem.Name === 'state');
@@ -76,8 +75,7 @@ export class ChangeViewComponent implements OnInit {
     }
 
     this.dstWrapper = new DataSourceWrapper(
-      (state, requestOpts, isInitial) =>
-        isInitial ? Promise.resolve({ totalCount: 0, Data: [] }) : this.uciApi.typedClient.OpsupportUciChanges.Get(state),
+      (state) => this.uciApi.typedClient.OpsupportUciChanges.Get(state),
       [
         this.entitySchema.Columns.ObjectKeyElement,
         this.entitySchema.Columns.IsProcessed,
@@ -87,23 +85,24 @@ export class ChangeViewComponent implements OnInit {
       this.entitySchema,
       {
         dataModel: dataModel,
-      }
+      },
     );
 
-    await this.getData({ state: '0' }, true);
+    await this.getData({ state: '0' });
   }
 
-  public async getData(newState?: CollectionLoadParameters & { state?: string }, isInitialLoad: boolean = false): Promise<void> {
+  public async getData(newState?: CollectionLoadParameters & { state?: string }): Promise<void> {
     this.changeviewService.handleOpenLoader();
     try {
-      const s = await this.dstWrapper.getDstSettings(newState, undefined, isInitialLoad);
+      const settings = await this.dstWrapper.getDstSettings(newState);
 
-      for (var d of s.dataSource.Data) {
-        const tableName = DbObjectKey.FromXml(d.GetEntity().GetColumn('ObjectKeyElement').GetValue()).TableName;
-        await this.metadatasvc.updateNonExisting([tableName]);
+      if (settings) {
+        for (var d of settings.dataSource?.Data ?? []) {
+          const tableName = DbObjectKey.FromXml(d.GetEntity().GetColumn('ObjectKeyElement').GetValue()).TableName;
+          await this.metadatasvc.updateNonExisting([tableName]);
+        }
+        this.dstSettings = settings;
       }
-
-      this.dstSettings = s;
     } finally {
       this.changeviewService.handleCloseLoader();
     }
@@ -111,10 +110,10 @@ export class ChangeViewComponent implements OnInit {
 
   public getTableDisplay(d: TypedEntity) {
     const tableName = DbObjectKey.FromXml(d.GetEntity().GetColumn('ObjectKeyElement').GetValue()).TableName;
-    return this.metadatasvc.tables[tableName].DisplaySingular;
+    return this.metadatasvc.tables?.[tableName]?.DisplaySingular;
   }
 
-  public async viewDetails(change: OpsupportUciChanges): Promise<void> {
+  public async viewDetails(change: TypedEntity): Promise<void> {
     this.changeviewService.handleOpenLoader();
     var details: ExtendedTypedEntityCollection<OpsupportUciChangedetail, ManualChangeOperationData>;
     try {
@@ -127,9 +126,9 @@ export class ChangeViewComponent implements OnInit {
     const result = await this.sidesheet
       .open(ChangeSidesheetComponent, {
         title: await this.translator.get('#LDS#Heading View Provisioning Process Details').toPromise(),
-        subTitle: change.ObjectKeyElement.Column.GetDisplayValue(),
+        subTitle: change.GetEntity().GetColumn('ObjectKeyElement').GetDisplayValue(),
         padding: '0',
-        width: '600px',
+        width: calculateSidesheetWidth(600, 0.4),
         testId: 'changeview-details-sidesheet',
         data: details,
       })

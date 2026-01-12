@@ -8,22 +8,30 @@
       </div>
       <div class="imx-accept-terms-list-heading">{{ itemsHeading | translate }}:</div>
       <ul class="imx-accept-terms-list-serviceitems">
-        <li *ngFor="let product of getProducts(item?.GetEntity()?.GetKeys()?.[0])">
+        <li *ngFor="let product of getProducts(item?.GetEntity()?.GetKeys()?.[0] ?? '')">
           {{ product?.GetEntity()?.GetDisplay() }}
         </li>
       </ul>
       <div class="imx-single-term">
-        <button mat-stroked-button *ngIf="item?.HasFile?.value"
-          [attr.data-imx-identifier]="'terms-of-use-list-button-download-term-no-'+i"
-          [euiDownload]="termsOfUseService.getDownloadOptions(item)">
+        <button
+          mat-stroked-button
+          *ngIf="item?.HasFile?.value"
+          [attr.data-imx-identifier]="'terms-of-use-list-button-download-term-no-' + i"
+          [euiDownload]="termsOfUseService.getDownloadOptions(item)"
+        >
           {{ '#LDS#Download terms of use' | translate }}
         </button>
       </div>
     </fieldset>
   </div>
   <div *ngIf="!!termsOfUseItems.length">
-    <mat-checkbox label="{{ '#LDS#Accept terms of use' | translate }}" class="imx-accept-checkbox"
-      data-imx-identifier="terms-of-use-list-checkbox-accept" formControlName="acceptTermsOfUseFormCtrl" required>
+    <mat-checkbox
+      aria-label="{{ '#LDS#Accept terms of use' | translate }}"
+      class="imx-accept-checkbox"
+      data-imx-identifier="terms-of-use-list-checkbox-accept"
+      formControlName="acceptTermsOfUseFormCtrl"
+      required
+    >
       {{ '#LDS#I have read and understood the terms of use.' | translate }}
     </mat-checkbox>
   </div>

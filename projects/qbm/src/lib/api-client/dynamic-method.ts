@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,25 +26,26 @@
 
 import {
   ApiClient,
+  DataModel,
   EntityCollectionData,
+  EntityData,
+  EntitySchema,
   EntityWriteData,
+  ExtendedTypedEntityCollection,
+  FilterData,
   FkCandidateBuilder,
   ITranslationProvider,
+  MethodDefinition,
   MethodDescriptor,
   TimeZoneInfo,
   TypedEntity,
   TypedEntityBuilder,
-  EntitySchema,
-  EntityData,
-  FilterData,
-  DataModel,
-  MethodDefinition
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import { imx_SessionService } from '../session/imx-session.service';
 
-export class GenericTypedEntity extends TypedEntity { }
+export class GenericTypedEntity extends TypedEntity {}
 
-// tslint:disable-next-line: max-classes-per-file
+// eslint-disable-next-line max-classes-per-file
 export class DynamicMethod {
   private builder: TypedEntityBuilder<TypedEntity>;
 
@@ -58,49 +59,78 @@ export class DynamicMethod {
     private readonly path: string,
     private readonly apiClient: ApiClient,
     session: imx_SessionService,
-    translationProvider: ITranslationProvider
+    translationProvider: ITranslationProvider,
   ) {
     const commitMethod = (entity, writeData) => this.apiClient.processRequest(this.do_put(writeData));
 
     this.getSchema = () => session.Client.getSchema(this.schemaPath);
 
-    const fkProviderItems = new FkCandidateBuilder(this.getSchema()?.FkCandidateRoutes, this.apiClient).build();
+    const fkProviderItems = new FkCandidateBuilder(this.getSchema()?.FkCandidateRoutes ?? [], this.apiClient).build();
 
     this.builder = new TypedEntityBuilder(GenericTypedEntity, fkProviderItems, commitMethod, translationProvider);
   }
 
-
+  /**
+   * Creates a new typed entity
+   * @param initialData The data a new entity is initialized with
+   * @returns typed entity, that contains initial data if defined
+   */
   public createEntity(initialData?: EntityData): TypedEntity {
     return this.builder.buildReadWriteEntity({ entitySchema: this.getSchema(), entityData: initialData });
   }
 
-  async Get(parametersOptional: any = {}) {
+  /**
+   * Makes a request using the GET accessor
+   * @param parametersOptional optional parameters
+   * @returns the responded server data (ExtendedTypedEntityCollection<TypedEntity, unknown>)
+   */
+  public async Get(parametersOptional: any = {}): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
     const data = await this.apiClient.processRequest(this.do_get(parametersOptional));
     return this.builder.buildReadWriteEntities(data, this.getSchema());
   }
 
-  async Post(pathData: { [key: string]: string }, queryData: { [key: string]: any }, inputParameterName: any = {}) {
+  /**
+   * Makes a request using the GET accessor
+   * @param pathData The data, that is used to fill path parameter.
+   * @param queryData The data, that is used to fill query parameter.
+   * @param inputParameterName The data, that is used to fill body parameter.
+   * @returns  the responded server data (ExtendedTypedEntityCollection<TypedEntity, unknown>)
+   */
+  public async Post(
+    pathData: { [key: string]: string },
+    queryData: { [key: string]: any },
+    inputParameterName: any = {},
+  ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
     const data = await this.apiClient.processRequest(this.do_post(pathData, queryData, inputParameterName));
     return this.builder.buildReadWriteEntities(data, this.getSchema());
   }
 
-  public async getDataModei(options: { filter?: FilterData[] } = {}): Promise<DataModel> {
+  /**
+   * Get the data model used
+   * @param options
+   * @returns The data model for the path objects.
+   */
+  public async getDataModel(options: { filter?: FilterData[] } = {}): Promise<DataModel> {
     return this.apiClient.processRequest(this.do_getDataModel(options));
   }
 
-  async Put(entity: TypedEntity) {
+  /**
+   * Makes a request using the PUT accessor
+   * @param entity the entity, that should be PUT to the server
+   * @returns the responded server data (ExtendedTypedEntityCollection<TypedEntity, unknown>)
+   */
+  public async Put(entity: TypedEntity): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
     const data = await this.apiClient.processRequest(this.do_put(entity.EntityWriteData));
     return this.builder.buildReadWriteEntities(data, this.getSchema());
   }
 
   private do_get(parametersOptional: any): MethodDescriptor<EntityCollectionData> {
-
-    const parameters = [];
+    const parameters: any[] = [];
     for (var p in parametersOptional) {
       parameters.push({
         name: p,
         value: parametersOptional[p],
-        in: 'query'
+        in: 'query',
       });
     }
 
@@ -109,7 +139,7 @@ export class DynamicMethod {
       parameters,
       method: 'GET',
       headers: {
-        'imx-timezone': TimeZoneInfo.get()
+        'imx-timezone': TimeZoneInfo.get(),
       },
       credentials: 'include',
       observe: 'response',
@@ -120,15 +150,14 @@ export class DynamicMethod {
   private do_getDataModel(options: { filter?: FilterData[] } = {}): MethodDescriptor<DataModel> {
     return {
       path: this.path + '/datamodel',
-      parameters: MethodDefinition.MakeQueryParameters(options, [
-      ]),
+      parameters: MethodDefinition.MakeQueryParameters(options, []),
       method: 'GET',
       headers: {
         'imx-timezone': TimeZoneInfo.get(),
       },
       credentials: 'include',
       observe: 'response',
-      responseType: 'json'
+      responseType: 'json',
     };
   }
 
@@ -144,7 +173,7 @@ export class DynamicMethod {
       ],
       method: 'PUT',
       headers: {
-        'imx-timezone': TimeZoneInfo.get()
+        'imx-timezone': TimeZoneInfo.get(),
       },
       credentials: 'include',
       observe: 'response',

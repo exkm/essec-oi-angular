@@ -1,4 +1,4 @@
-<h2 class="mat-headline">
+<h2 class="mat-headline-5">
   {{ '#LDS#Heading Processing Performance' | translate }}
 </h2>
 <div class="imx-content-header">
@@ -21,18 +21,18 @@
   >
     <imx-data-source-toolbar-custom [customContentTemplate]="customToolbarTemplate"></imx-data-source-toolbar-custom>
   </imx-data-source-toolbar>
-  <imx-data-table [dst]="dst" detailViewVisible="false" mode="manual">
-    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance?.Columns.TaskName">
+  <imx-data-table [dst]="dst" [detailViewVisible]="false" mode="manual">
+    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance.Columns.TaskName">
       <ng-template let-data>
         {{ data.TaskName.Column.GetDisplayValue() }}
       </ng-template>
     </imx-data-table-column>
-    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance?.Columns.ComponentClass">
+    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance.Columns.ComponentClass">
       <ng-template let-data>
         {{ data.ComponentClass.Column.GetDisplayValue() }}
       </ng-template>
     </imx-data-table-column>
-    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance?.Columns.CountPerMinute">
+    <imx-data-table-column [entityColumn]="entitySchemaJobPerformance.Columns.CountPerMinute">
       <ng-template let-data>
         {{ data.CountPerMinute.Column.GetDisplayValue() }}
       </ng-template>
@@ -42,7 +42,7 @@
 </div>
 
 <ng-template #customToolbarTemplate>
-  <button mat-stroked-button color="primary" class="imx-refresh-button" (click)="refresh()">
+  <button mat-stroked-button color="primary" class="imx-button-icon" (click)="refresh()">
     <eui-icon icon="sync"></eui-icon>
     <span>{{ '#LDS#Refresh' | translate }}</span>
   </button>

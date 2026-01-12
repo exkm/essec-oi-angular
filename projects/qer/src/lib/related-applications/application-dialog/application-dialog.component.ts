@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { Component, ElementRef, Inject, OnInit, SecurityContext, ViewChild } from '@angular/core';
+import { Component, effect, ElementRef, Inject, SecurityContext, viewChild } from '@angular/core';
 import { MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { DomSanitizer } from '@angular/platform-browser';
 
@@ -32,12 +32,15 @@ import { DomSanitizer } from '@angular/platform-browser';
   selector: 'imx-application-dialog',
   templateUrl: './application-dialog.component.html',
 })
-export class ApplicationDialogComponent implements OnInit {
-  @ViewChild('iFrame') private iFrame: ElementRef;
+export class ApplicationDialogComponent {
+  private iFrame = viewChild.required<ElementRef>('iFrame');
 
-  constructor(@Inject(MAT_DIALOG_DATA) public readonly data: { url: string }, public sanitizer: DomSanitizer) {}
-
-  public ngOnInit(): void {
-    this.iFrame.nativeElement.src = this.sanitizer.sanitize(SecurityContext.URL, history.state.data.Url);
+  constructor(
+    @Inject(MAT_DIALOG_DATA) public readonly data: { url: string },
+    public sanitizer: DomSanitizer,
+  ) {
+    effect(() => {
+      this.iFrame().nativeElement.src = this.sanitizer.sanitize(SecurityContext.URL, this.data.url)!;
+    });
   }
 }

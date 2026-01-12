@@ -1,6 +1,6 @@
 <imx-tile size="Custom-Tile" [attr.data-imx-identifier]="'iconTile' + identifier" [identifier]="identifier" [loadingState]="loadingState">
   <ng-template #CustomTemplate>
-    <mat-card-title [matTooltip]="caption">
+    <mat-card-title class="imx-card-title-m" [matTooltip]="caption">
       <eui-icon *ngIf="image" data-imx-identifier="iconTile-eui-icon" size="m" icon="{{ image }}"></eui-icon>
       <h3>{{ caption }}</h3>
     </mat-card-title>

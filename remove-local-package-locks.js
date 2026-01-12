@@ -1,46 +1,21 @@
 const path = './package-lock.json';
 const fs = require('fs');
-var data = require(path);
+var lockContent = require(path);
+
+// Regex to match scoped @imx-modules/* and @elemental-ui/*
+const scopedPackageRegex = /@(imx-modules|elemental-ui)\/.+$/;
 
 var anyChanges = false;
-for (const name of [
+for (const name of Object.keys({ ...lockContent.dependencies, ...lockContent.packages })) {
+  if (!scopedPackageRegex.test(name)) continue;
 
-  // these are the local packages that must not be included in package-lock.json.
-  // This script removes the entries in the package-lock dependencies object
-  // for these packages.
-
-  // Add any custom API client libraries to this list (imx-api-ccc is already
-  // included by default.)
-  'imx-api-ccc',
-  'imx-qbm-dbts',
-  'imx-api-qbm',
-  'imx-api-dpr',
-  'imx-api-tsb',
-  'imx-api-aob',
-  'imx-api-apc',
-  'imx-api-qer',
-  'imx-api-rps',
-  'imx-api-sac',
-  'imx-api-cpl',
-  'imx-api-pol',
-  'imx-api-aad',
-  'imx-api-o3t',
-  'imx-api-rmb',
-  'imx-api-rms',
-  'imx-api-hds',
-  'imx-api-att',
-  'imx-api-uci',
-  'imx-api-olg',
-  'imx-api-o3e'
-]) {
-  if (data?.dependencies && data.dependencies[name]) {
-    delete data.dependencies[name];
+  if (lockContent?.dependencies && lockContent.dependencies[name]) {
+    delete lockContent.dependencies[name];
     anyChanges = true;
   }
 
-  const nodeModuleName = 'node_modules/' + name;
-  if (data.packages[nodeModuleName]) {
-    delete data.packages[nodeModuleName];
+  if (lockContent?.packages && lockContent.packages[name]) {
+    delete lockContent.packages[name];
     anyChanges = true;
   }
 }
@@ -51,7 +26,7 @@ if (!anyChanges) {
 }
 
 // write JSON with the same indentation as npm; trimming the last line feed
-var toWrite = JSON.stringify(data, null, 2) + '\n';
+var toWrite = JSON.stringify(lockContent, null, 2) + '\n';
 var error;
 fs.writeFile(path, toWrite, 'utf8', (err) => {
   if (err) {
@@ -62,5 +37,4 @@ fs.writeFile(path, toWrite, 'utf8', (err) => {
   }
 });
 
-if (error)
-  throw error;
+if (error) throw error;

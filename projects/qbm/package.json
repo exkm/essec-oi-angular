@@ -1,13 +1,9 @@
 {
   "name": "qbm",
-  "version": "9.2.2",
+  "version": "9.3.1",
   "private": true,
-  "dependencies": {
-
-  },
-  "peerDependencies": {
-
-  },
+  "dependencies": {},
+  "peerDependencies": {},
   "bundledDependencies": [
     "imx-api-qbm"
   ]

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -29,9 +29,8 @@ import { Injectable } from '@angular/core';
 import { EuiLoadingService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
-import { ComplianceFeatureConfig, PortalRules, PortalRulesViolations, V2ApiClientMethodFactory } from 'imx-api-cpl';
+import { ComplianceFeatureConfig, PortalRules, PortalRulesViolations, V2ApiClientMethodFactory } from '@imx-modules/imx-api-cpl';
 import {
-  ApiRequestOptions,
   CollectionLoadParameters,
   CompareOperator,
   DataModel,
@@ -43,7 +42,7 @@ import {
   GroupInfoData,
   MethodDefinition,
   MethodDescriptor,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 
 import { ClassloggerService, DataSourceToolbarExportMethod, SystemInfoService } from 'qbm';
 import { ApiService } from '../api.service';
@@ -57,9 +56,7 @@ import { RulesViolationsLoadParameters } from './rules-violations-load-parameter
   providedIn: 'root',
 })
 export class RulesViolationsService {
-  public abortController = new AbortController();
-
-  private busyIndicator: OverlayRef;
+  private busyIndicator: OverlayRef | undefined;
   private busyIndicatorCounter = 0;
 
   constructor(
@@ -67,7 +64,7 @@ export class RulesViolationsService {
     private readonly logger: ClassloggerService,
     private readonly busyService: EuiLoadingService,
     private readonly translate: TranslateService,
-    private readonly systemInfoService: SystemInfoService
+    private readonly systemInfoService: SystemInfoService,
   ) {}
 
   public async featureConfig(): Promise<ComplianceFeatureConfig> {
@@ -108,8 +105,8 @@ export class RulesViolationsService {
    */
   public async getRulesViolationsApprove(
     parameters?: CollectionLoadParameters,
-    requestOpts?: ApiRequestOptions
-  ): Promise<ExtendedTypedEntityCollection<RulesViolationsApproval, unknown> | undefined> {
+    signal?: AbortSignal,
+  ): Promise<ExtendedTypedEntityCollection<RulesViolationsApproval, unknown>> {
     this.logger.debug(this, `Retrieving all rule violations to approve`);
     this.logger.trace('Navigation state', parameters);
     const collection = await this.cplClient.typedClient.PortalRulesViolations.Get(
@@ -117,30 +114,29 @@ export class RulesViolationsService {
         approvable: true,
         ...parameters,
       },
-      requestOpts
+      { signal },
     );
 
-    if (!collection) {
-      return undefined;
-    }
-
-    const hasRiskIndex = (await this.systemInfoService.get()).PreProps.includes('RISKINDEX');
+    const hasRiskIndex = !!(await this.systemInfoService.get()).PreProps?.includes('RISKINDEX');
     return {
-      tableName: collection?.tableName,
-      totalCount: collection?.totalCount,
-      Data: collection?.Data.map((item: PortalRulesViolations) => new RulesViolationsApproval(item, hasRiskIndex, this.translate)),
+      tableName: collection.tableName,
+      totalCount: collection.totalCount,
+      Data: collection.Data.map((item: PortalRulesViolations) => new RulesViolationsApproval(item, hasRiskIndex, this.translate)),
     };
   }
 
-  public exportRulesViolations(parameters: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportRulesViolations(signal?: AbortSignal): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState?: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = factory.portal_rules_violations_get({ ...parameters, withProperties, PageSize, StartIndex: 0 });
+          method = factory.portal_rules_violations_get(
+            { ...navigationState, approvable: true, withProperties, PageSize, StartIndex: 0 },
+            { signal },
+          );
         } else {
-          method = factory.portal_rules_violations_get({ ...parameters, withProperties });
+          method = factory.portal_rules_violations_get({ ...navigationState, approvable: true, withProperties }, { signal });
         }
         return new MethodDefinition(method);
       },
@@ -152,7 +148,7 @@ export class RulesViolationsService {
    */
   public handleOpenLoader(): void {
     if (this.busyIndicatorCounter === 0) {
-      setTimeout(() => (this.busyIndicator = this.busyService.show()));
+      this.busyService.show();
     }
     this.busyIndicatorCounter++;
   }
@@ -162,10 +158,7 @@ export class RulesViolationsService {
    */
   public handleCloseLoader(): void {
     if (this.busyIndicatorCounter === 1) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
+      this.busyService.hide();
     }
     this.busyIndicatorCounter--;
   }
@@ -179,10 +172,5 @@ export class RulesViolationsService {
       ],
     });
     return call.Data[0];
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

@@ -3,7 +3,15 @@
     <div class="imx-generic-tile-content">
       <div>{{ value }}</div>
       <h3 [matTooltip]="tooltip || caption">{{ caption }}</h3>
-      <button mat-button color="primary" [attr.data-imx-identifier]="'tile-button-explore-nomobile-' + identifier" (click)="emitOnClick()">{{ '#LDS#Explore' | translate }}</button>
+      <button
+        mat-button
+        class="imx-button-uppercase"
+        color="primary"
+        [attr.data-imx-identifier]="'tile-button-explore-nomobile-' + identifier"
+        (click)="emitOnClick()"
+      >
+        {{ '#LDS#Explore' | translate }}
+      </button>
     </div>
   </ng-template>
 </imx-tile>

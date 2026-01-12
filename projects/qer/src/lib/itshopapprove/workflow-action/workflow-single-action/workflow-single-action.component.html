@@ -4,7 +4,7 @@
       *ngFor="let cdr of columns; let i = index"
       [cdr]="cdr"
       [validateOnlyOnChange]="true"
-      (controlCreated)="onFormControlCreated(cdr.column.ColumnName + '_' + i, $event)"
+      (controlCreated)="onFormControlCreated(cdr.column.ColumnName, $event)"
       [attr.data-imx-identifier]="'column_' + cdr.column.ColumnName + '_' + i"
     >
     </imx-cdr-editor>
@@ -17,8 +17,10 @@
     >
     </imx-decision-reason>
 
-    <imx-cdr-editor [cdr]="currentStepCdr" data-imx-identifier="workflow-single-action-current-step"></imx-cdr-editor>
-    <imx-cdr-editor [cdr]="complianceCdr" data-imx-identifier="workflow-single-action-current-step"></imx-cdr-editor>
+    <ng-container *ngIf="request.pwoData != null">
+      <imx-cdr-editor [cdr]="currentStepCdr" data-imx-identifier="workflow-single-action-current-step"></imx-cdr-editor>
+      <imx-cdr-editor [cdr]="complianceCdr" data-imx-identifier="workflow-single-action-current-step"></imx-cdr-editor>
+    </ng-container>
 
     <imx-busy-indicator *ngIf="busyService.isBusy"></imx-busy-indicator>
     <ng-container *ngIf="data.additionalInfo != null">
@@ -43,7 +45,7 @@
       *ngIf="data.workflow"
       class="imx-custom-property"
       [title]="data.workflow.title"
-      [entities]="data.workflow.data[data.requests[0].key]"
+      [entities]="data.workflow.data[data.requests[0].GetEntity().GetKeys()[0]]"
       (controlCreated)="onFormControlCreated('customSelect', $event)"
       (selectionChange)="onChangeDirectDecisionTarget($event)"
       [placeholder]="data.workflow.placeholder"

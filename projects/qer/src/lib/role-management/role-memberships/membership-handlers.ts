@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,6 +24,7 @@
  *
  */
 
+// eslint-disable-next-line max-classes-per-file
 import {
   CollectionLoadParameters,
   DataModel,
@@ -33,22 +34,17 @@ import {
   FkCandidateRouteDto,
   IEntity,
   TypedEntity,
-  XOrigin
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import { DynamicMethod, ImxTranslationProviderService, imx_SessionService } from 'qbm';
 
 import { QerApiService } from '../../qer-api-client.service';
 
 export interface IRoleMembershipType {
-
   readonly supportsDynamicMemberships: boolean;
 
   get(id: string, navigationState?: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
 
-  getCandidates(
-    id: string,
-    navigationState?: CollectionLoadParameters
-  ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
+  getCandidates(id: string, navigationState?: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
 
   getCandidatesDataModel(id: string): Promise<DataModel>;
 
@@ -70,12 +66,9 @@ export interface IRoleMembershipType {
   getPrimaryMembersSchema(): EntitySchema;
 }
 
-type CandidateParameters = CollectionLoadParameters & { xorigin?: XOrigin };
-
 export abstract class BaseMembership implements IRoleMembershipType {
-
   public supportsDynamicMemberships = true;
-  declare fkCandidateRoute: FkCandidateRouteDto;
+  declare fkCandidateRoute: FkCandidateRouteDto | undefined;
   declare basePath: string;
   declare columnName: string;
   declare dynamicRoleUrl: string;
@@ -94,7 +87,7 @@ export abstract class BaseMembership implements IRoleMembershipType {
   }
 
   private getFkRoute(): void {
-    this.fkCandidateRoute = this.GetSchema().FkCandidateRoutes.find((route) => route.ColumnName === 'UID_Person');
+    this.fkCandidateRoute = this.GetSchema().FkCandidateRoutes?.find((route) => route.ColumnName === 'UID_Person');
   }
 
   public GetSchema(url?: string): EntitySchema {
@@ -108,24 +101,27 @@ export abstract class BaseMembership implements IRoleMembershipType {
 
   public async getCandidates(
     id: string,
-    navigationState?: CandidateParameters,
+    navigationState?: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
-    
-    const schemaPath =( this.fkCandidateRoute?.Url?.[0] === '/' ? this.fkCandidateRoute.Url.substring(1) : this.fkCandidateRoute.Url);
-    const api = new DynamicMethod(schemaPath, (this.fkCandidateRoute?.Url), this._api.apiClient, this._session, this._translator);
+    const schemaPath =
+      (this.fkCandidateRoute?.Url?.at(0) === '/' ? this.fkCandidateRoute.Url.substring(1) : this.fkCandidateRoute?.Url) || '';
+    const api = new DynamicMethod(schemaPath, this.fkCandidateRoute?.Url || '', this._api.apiClient, this._session, this._translator);
     if (this.fkCandidateRoute?.HttpMethod === 'GET') {
+      // use simple get method
       return api.Get(navigationState);
     }
 
+    //build path parameter (e.g. {UID_Department:12345}) and do a post
     const state = {};
     state[this.columnName] = id;
     return api.Post(state, navigationState ?? {});
   }
 
   public async getCandidatesDataModel(): Promise<DataModel> {
-    const schemaPath = this.fkCandidateRoute?.Url?.[0] === '/' ? this.fkCandidateRoute.Url.substring(1) : this.fkCandidateRoute.Url;
-    const api = new DynamicMethod(schemaPath, this.fkCandidateRoute?.Url, this._api.apiClient, this._session, this._translator);
-    return api.getDataModei();
+    const schemaPath =
+      (this.fkCandidateRoute?.Url?.at(0) === '/' ? this.fkCandidateRoute.Url.substring(1) : this.fkCandidateRoute?.Url) || '';
+    const api = new DynamicMethod(schemaPath, this.fkCandidateRoute?.Url || '', this._api.apiClient, this._session, this._translator);
+    return api.getDataModel();
   }
 
   public abstract delete(role: string, identity: string): Promise<EntityCollectionData>;
@@ -145,14 +141,13 @@ export abstract class BaseMembership implements IRoleMembershipType {
 
   public abstract getPrimaryMembers(
     uid: string,
-    navigationstate: CollectionLoadParameters
+    navigationstate: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, any>>;
 
   public abstract getPrimaryMembersSchema(): EntitySchema;
-
 }
 
-// tslint:disable-next-line: max-classes-per-file
+// eslint-disable-next-line max-classes-per-file
 export class LocalityMembership extends BaseMembership {
   constructor(
     private api: QerApiService,
@@ -173,7 +168,7 @@ export class LocalityMembership extends BaseMembership {
 
   public getPrimaryMembers(
     uid: string,
-    navigationstate: CollectionLoadParameters
+    navigationstate: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, any>> {
     return this.api.typedClient.PortalRolesConfigLocalityPrimarymembers.Get(uid, navigationstate);
   }
@@ -181,10 +176,9 @@ export class LocalityMembership extends BaseMembership {
   public getPrimaryMembersSchema(): EntitySchema {
     return this.api.typedClient.PortalRolesConfigLocalityPrimarymembers.GetSchema();
   }
-
 }
 
-// tslint:disable-next-line: max-classes-per-file
+// eslint-disable-next-line max-classes-per-file
 export class ProfitCenterMembership extends BaseMembership {
   constructor(
     private api: QerApiService,
@@ -203,7 +197,6 @@ export class ProfitCenterMembership extends BaseMembership {
     return true;
   }
 
-
   public getPrimaryMembers(uid: string, navigationstate: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<any, any>> {
     return this.api.typedClient.PortalRolesConfigProfitcenterPrimarymembers.Get(uid, navigationstate);
   }
@@ -213,7 +206,7 @@ export class ProfitCenterMembership extends BaseMembership {
   }
 }
 
-// tslint:disable-next-line: max-classes-per-file
+// eslint-disable-next-line max-classes-per-file
 export class DepartmentMembership extends BaseMembership {
   constructor(
     private api: QerApiService,
@@ -229,7 +222,7 @@ export class DepartmentMembership extends BaseMembership {
   }
 
   public GetUidRole(entity: IEntity): string {
-    return entity.GetColumn("UID_Department").GetValue();
+    return entity.GetColumn('UID_Department').GetValue();
   }
 
   public hasPrimaryMemberships(): boolean {
@@ -243,10 +236,9 @@ export class DepartmentMembership extends BaseMembership {
   public getPrimaryMembersSchema(): EntitySchema {
     return this.api.typedClient.PortalRolesConfigDepartmentPrimarymembers.GetSchema();
   }
-
 }
 
-// tslint:disable-next-line: max-classes-per-file
+// eslint-disable-next-line max-classes-per-file
 export class AERoleMembership extends BaseMembership {
   constructor(
     private api: QerApiService,
@@ -265,7 +257,6 @@ export class AERoleMembership extends BaseMembership {
     return false;
   }
 
-
   public getPrimaryMembers(): Promise<ExtendedTypedEntityCollection<any, any>> {
     throw new Error('Application roles do not allow primary memberships.');
   }
@@ -273,5 +264,4 @@ export class AERoleMembership extends BaseMembership {
   public getPrimaryMembersSchema(): EntitySchema {
     throw new Error('Application roles do not allow primary memberships.');
   }
-
 }

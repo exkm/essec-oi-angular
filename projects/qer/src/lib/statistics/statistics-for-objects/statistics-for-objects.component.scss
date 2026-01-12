@@ -10,7 +10,10 @@
 
   .cards-container {
     height: 100%;
-    @include EUI-Elevation-1;
+    @include eui-elevation-1;
+    .eui-scroll {
+      overflow: hidden;
+    }
   }
 
   .checkbox-container {
@@ -29,10 +32,6 @@
 
   .stat-card--disabled {
     background-color: transparent;
-  }
-
-  .stat-card--hidden {
-    display: none;
   }
 
   .card-no-data {

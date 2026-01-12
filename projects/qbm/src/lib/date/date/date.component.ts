@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -167,7 +167,7 @@ export class DateComponent implements OnInit, OnDestroy {
    * the result of the internal shadow form control.
    * Useful to avoid unnecessary update loop when writing back the value to the input control.
    */
-  private result: Moment;
+  private result: Moment | undefined;
 
   private isUpdated: boolean = false;
 
@@ -231,11 +231,11 @@ export class DateComponent implements OnInit, OnDestroy {
     this.subscriptions.push(
       this.control.valueChanges.subscribe((x) => {
         if (this.shadowText.untouched) {
-          this.shadowText.markAsTouched();
+          this.shadowText.markAsTouched({ emitEvent: false });
         }
         this.isUpdated = true;
         this.handleControlChanged();
-      })
+      }),
     );
     this.subscriptions.push(this.shadowText.valueChanges.subscribe((x) => this.handleShadowTextChanged()));
     this.subscriptions.push(this.shadowTime.valueChanges.subscribe((x) => this.handleShadowTimeChanged()));
@@ -367,8 +367,7 @@ export class DateComponent implements OnInit, OnDestroy {
    */
   private handleControlChanged(): void {
     const updatedValue = this.control.value as Moment;
-
-    if (updatedValue !== this.result) {
+    if (!updatedValue?.isSame(this.result)) {
       this.result = updatedValue;
       this.updateShadowText(this.getDateTextFromControl());
       this.updateShadowDate(this.control.value);
@@ -478,7 +477,7 @@ export class DateComponent implements OnInit, OnDestroy {
    *
    * validation method: validates the moment representation of a date (and time)
    */
-  private validateMomentInDateRange(date: Moment): ValidationErrors | null {
+  private validateMomentInDateRange(date: Moment | undefined): ValidationErrors | null {
     if (!this.isUpdated && this.validateOnlyOnChange) {
       return null;
     }
@@ -486,11 +485,11 @@ export class DateComponent implements OnInit, OnDestroy {
       return { matDatepickerParse: true };
     }
 
-    if (this.min && date < moment(this.min)) {
+    if (this.min && date && date < moment(this.min)) {
       return { matDatepickerMin: true };
     }
 
-    if (this.max && date > moment(this.max)) {
+    if (this.max && date && date > moment(this.max)) {
       return { matDatepickerMax: true };
     }
 

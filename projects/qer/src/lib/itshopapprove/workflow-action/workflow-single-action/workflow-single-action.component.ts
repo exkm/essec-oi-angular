@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,12 +26,12 @@
 
 import { Component, Input, OnInit } from '@angular/core';
 import { AbstractControl, UntypedFormGroup } from '@angular/forms';
-import { IEntity, ValType } from 'imx-qbm-dbts';
+import { IEntity, ValType } from '@imx-modules/imx-qbm-dbts';
 import { BaseCdr, BaseReadonlyCdr, BusyService, ColumnDependentReference } from 'qbm';
 import { Approval } from '../../approval';
-import { WorkflowActionEdit } from '../workflow-action-edit.interface';
-import { DecisionStepSevice } from '../../decision-step.service';
 import { ApprovalsService } from '../../approvals.service';
+import { DecisionStepSevice } from '../../decision-step.service';
+import { WorkflowActionEdit } from '../workflow-action-edit.interface';
 
 /**
  * @ignore since this is only an internal component.
@@ -71,14 +71,13 @@ export class WorkflowSingleActionComponent implements OnInit {
    * @ignore since this is only public because of databinding to the template
    * the display value of the current step
    */
-  public currentStepCdr: ColumnDependentReference;
-
+  public currentStepCdr: ColumnDependentReference | undefined;
 
   /**
    * @ignore since this is only public because of databinding to the template
    * The reference depending on the compliance violation of the request that is displayed during the decision.
    */
-  public complianceCdr: ColumnDependentReference|undefined;
+  public complianceCdr: ColumnDependentReference | undefined;
 
   /**
    * @ignore since this is only public because of databinding to the template
@@ -101,7 +100,10 @@ export class WorkflowSingleActionComponent implements OnInit {
    */
   public busyService = new BusyService();
 
-  constructor(private stepService: DecisionStepSevice, private approvalService: ApprovalsService) {}
+  constructor(
+    private stepService: DecisionStepSevice,
+    private approvalService: ApprovalsService,
+  ) {}
 
   /**
    * @ignore since this is only an internal component
@@ -109,9 +111,11 @@ export class WorkflowSingleActionComponent implements OnInit {
    * Sets up the {@link columns} to be displayed/edited during OnInit lifecycle hook.
    */
   public async ngOnInit(): Promise<void> {
-    this.request = this.data.requests[0];
+    this.request = this.data.requests[0] as Approval;
 
-    this.columns.push(new BaseReadonlyCdr(this.request.OrderState.Column));
+    if (this.request?.OrderState?.Column) {
+      this.columns.push(new BaseReadonlyCdr(this.request.OrderState.Column));
+    }
 
     if (this.data.actionParameters.uidPerson) {
       this.columns.push(this.data.actionParameters.uidPerson);
@@ -125,7 +129,7 @@ export class WorkflowSingleActionComponent implements OnInit {
       this.columns.push(new BaseCdr(this.request.ValidUntil.Column));
     }
 
-    if(this.request.ValidUntilProlongation?.value && this.request.OrderState.value === 'OrderProlongate') {
+    if (this.request.ValidUntilProlongation?.value && this.request.OrderState.value === 'OrderProlongate') {
       this.columns.push(new BaseCdr(this.request.ValidUntilProlongation.Column));
     }
 
@@ -148,8 +152,10 @@ export class WorkflowSingleActionComponent implements OnInit {
       }
     }
 
-    this.currentStepCdr = this.stepService.getCurrentStepCdr(this.request, this.request.pwoData, '#LDS#Current approval step');
-    this.complianceCdr = this.stepService.getAdditionalInfoCdr(this.request, this.request.pwoData, '#LDS#Compliance rule');
+    if (this.request.pwoData) {
+      this.currentStepCdr = this.stepService.getCurrentStepCdr(this.request, this.request.pwoData, '#LDS#Current approval step');
+      this.complianceCdr = this.stepService.getAdditionalInfoCdr(this.request, this.request.pwoData, '#LDS#Compliance rule');
+    }
   }
 
   /**

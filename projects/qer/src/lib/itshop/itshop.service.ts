@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,31 +26,31 @@
 
 import { Injectable } from '@angular/core';
 
-import { ClassloggerService } from 'qbm';
 import {
   PortalItshopApproveHistory,
   PortalItshopCart,
-  PortalItshopPersondecision,
   PortalItshopPeergroupMemberships,
-  PwoData,
-  ServiceItemsExtendedData,
+  PortalItshopPersondecision,
   PortalShopServiceitems,
-} from 'imx-api-qer';
+  ServiceItemsExtendedData,
+} from '@imx-modules/imx-api-qer';
 import {
   ApiRequestOptions,
   CollectionLoadParameters,
   CompareOperator,
   EntityCollectionData,
+  EntityData,
   EntitySchema,
   ExtendedTypedEntityCollection,
   FilterTreeData,
   FilterType,
   TypedEntityBuilder,
   TypedEntityCollectionData,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
+import { ClassloggerService } from 'qbm';
+import { ServiceItemParameters } from '../new-request/new-request-product/service-item-parameters';
 import { ParameterDataLoadParameters } from '../parameter-data/parameter-data-load-parameters.interface';
 import { QerApiService } from '../qer-api-client.service';
-import { ServiceItemParameters } from '../new-request/new-request-product/service-item-parameters';
 
 @Injectable({
   providedIn: 'root',
@@ -64,7 +64,10 @@ export class ItshopService {
 
   private readonly historyBuilder = new TypedEntityBuilder(PortalItshopApproveHistory);
 
-  constructor(private readonly qerClient: QerApiService, private readonly logger: ClassloggerService) {}
+  constructor(
+    private readonly qerClient: QerApiService,
+    private readonly logger: ClassloggerService,
+  ) {}
 
   public async get(
     parameters: CollectionLoadParameters & {
@@ -74,12 +77,12 @@ export class ItshopService {
       UID_AccProductParent?: string;
       UID_PersonReference?: string;
       UID_PersonPeerGroup?: string;
-    }
+    },
   ): Promise<ExtendedTypedEntityCollection<PortalShopServiceitems, ServiceItemsExtendedData>> {
     return this.qerClient.typedClient.PortalShopServiceitems.Get(parameters);
   }
 
-  public async getServiceItem(serviceItemUid: string, isSkippable?: boolean): Promise<PortalShopServiceitems> {
+  public async getServiceItem(serviceItemUid: string, isSkippable?: boolean): Promise<PortalShopServiceitems | undefined> {
     const serviceItemCollection = await this.get({
       IncludeChildCategories: false,
       filter: [
@@ -93,7 +96,7 @@ export class ItshopService {
     });
     if (serviceItemCollection == null || serviceItemCollection.Data == null || serviceItemCollection.Data.length === 0) {
       if (isSkippable) {
-        return null;
+        return undefined;
       }
       throw new Error('getServiceItem - service item not found');
     }
@@ -102,48 +105,48 @@ export class ItshopService {
   }
 
   public async getPeerGroupMemberships(
-    parameters: (CollectionLoadParameters | ServiceItemParameters),
-    requestOpts?: ApiRequestOptions
+    parameters: CollectionLoadParameters | ServiceItemParameters,
+    requestOpts?: ApiRequestOptions,
   ): Promise<ExtendedTypedEntityCollection<PortalItshopPeergroupMemberships, ServiceItemsExtendedData>> {
     return this.qerClient.typedClient.PortalItshopPeergroupMemberships.Get(parameters, requestOpts);
   }
 
-  public createTypedHistory(pwoData: PwoData): PortalItshopApproveHistory[] {
-    if (pwoData?.WorkflowHistory) {
-      return this.historyBuilder.buildReadWriteEntities(
-        pwoData.WorkflowHistory,
-        this.qerClient.typedClient.PortalItshopApproveHistory.GetSchema()
-      ).Data;
+  public createTypedHistory(pwoData: EntityData[], startIndex: number = 0): PortalItshopApproveHistory[] {
+    if (pwoData.length) {
+      const endIndex: number = Math.min(pwoData.length, startIndex + 100); //calculate end index
+      const length: number = pwoData.length < 100 ? pwoData.length : Math.min(100, pwoData.length - startIndex); // calculate length of extracted  data
+      const history = { TotalCount: length, Entities: pwoData.length < 100 ? pwoData : pwoData.slice(startIndex, endIndex) }; //get new history data
+      return this.historyBuilder.buildReadWriteEntities(history, this.qerClient.typedClient.PortalItshopApproveHistory.GetSchema()).Data;
     }
 
-    return undefined;
+    return [];
   }
 
   public async getRequestParameterCandidates(parameters: ParameterDataLoadParameters): Promise<EntityCollectionData> {
     return this.qerClient.client.portal_itshop_requests_parameter_candidates_post(
       parameters.columnName,
-      parameters.fkTableName,
-      parameters.diffData,
+      parameters.fkTableName || '',
+      parameters.diffData || {},
       {
         OrderBy: parameters.OrderBy,
         StartIndex: parameters.StartIndex,
         PageSize: parameters.PageSize,
         filter: parameters.filter,
         search: parameters.search,
-        ParentKey: parameters.ParentKey
-      }
+        ParentKey: parameters.ParentKey,
+      },
     );
   }
 
   public async getRequestParameterFilterTree(parameters: ParameterDataLoadParameters): Promise<FilterTreeData> {
     return this.qerClient.client.portal_itshop_requests_parameter_candidates_filtertree_post(
       parameters.columnName,
-      parameters.fkTableName,
-      parameters.diffData,
+      parameters.fkTableName || '',
+      parameters.diffData || {},
       {
         filter: parameters.filter,
-        parentkey: parameters.ParentKey
-      }
+        parentkey: parameters.ParentKey,
+      },
     );
   }
 

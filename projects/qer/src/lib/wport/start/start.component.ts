@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,8 +27,8 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { SystemInfo } from 'imx-api-qbm';
-import { ProjectConfig, QerProjectConfig, UserConfig } from 'imx-api-qer';
+import { SystemInfo } from '@imx-modules/imx-api-qbm';
+import { ProjectConfig, QerProjectConfig, UserConfig } from '@imx-modules/imx-api-qer';
 import { imx_SessionService, SplashService, SystemInfoService } from 'qbm';
 import { ProjectConfigurationService } from '../../project-configuration/project-configuration.service';
 import { PendingItemsType } from '../../user/pending-items-type.interface';
@@ -66,11 +66,12 @@ export class StartComponent implements OnInit {
     });
     const busy = this.dashboardService.beginBusy();
     try {
+      this.userModelSvc.reloadUserConfig();
       this.userConfig = await this.userModelSvc.getUserConfig();
       this.pendingItems = await this.userModelSvc.getPendingItems();
       this.projectConfig = await this.projectConfigurationService.getConfig();
       this.systemInfo = await this.systemInfoService.get();
-      this.userUid = (await this.sessionService.getSessionState()).UserUid;
+      this.userUid = (await this.sessionService.getSessionState()).UserUid || '';
     } finally {
       this.splash.close();
       busy.endBusy();
@@ -82,7 +83,9 @@ export class StartComponent implements OnInit {
   }
 
   public ShowPasswordMgmtTile(): boolean {
-    return this.projectConfig?.PasswordConfig.VI_MyData_MyPassword_Visibility && !!this.projectConfig?.PasswordConfig.PasswordMgmtUrl;
+    return (
+      (this.projectConfig.PasswordConfig?.VI_MyData_MyPassword_Visibility && !!this.projectConfig.PasswordConfig?.PasswordMgmtUrl) ?? false
+    );
   }
 
   public GoToMyPassword(): void {
@@ -90,7 +93,7 @@ export class StartComponent implements OnInit {
   }
 
   public GoToPasswordMgmtWeb(): void {
-    this.router.navigate(['/externalRedirect', { externalUrl: this.projectConfig?.PasswordConfig.PasswordMgmtUrl }]);
+    this.router.navigate(['/externalRedirect', { externalUrl: this.projectConfig.PasswordConfig?.PasswordMgmtUrl }]);
   }
 
   public GoToShoppingCart(): void {
@@ -113,8 +116,12 @@ export class StartComponent implements OnInit {
     this.router.navigate(['/QBM_MyProcesses'], {});
   }
 
+  public GoToRequestsEndingSoon(): void {
+    this.router.navigate(['requesthistory'], { queryParams: { showEndingSoon: 1 } });
+  }
+
   public ShowQpmIntegration(): boolean {
-    return !!this.projectConfig?.PasswordConfig.QpmBaseUrl;
+    return !!this.projectConfig.PasswordConfig?.QpmBaseUrl;
   }
 
   public GoToQpm(): void {
@@ -161,6 +168,6 @@ export class StartComponent implements OnInit {
 
   public ShowNewRequestLink(): boolean {
     // Starting a new request is only allowed when the session has an identity and the ITShop(Requests) feature is enabled
-    return this.userConfig?.IsITShopEnabled && this.userUid && this.systemInfo.PreProps.includes('ITSHOP');
+    return (this.userConfig?.IsITShopEnabled && !!this.userUid?.length && this.systemInfo.PreProps?.includes('ITSHOP')) || false;
   }
 }

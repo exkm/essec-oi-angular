@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,37 +24,39 @@
  *
  */
 
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Subscription } from 'rxjs';
 
-import { PortalItshopPatternAdmin, PortalItshopPatternPrivate } from 'imx-api-qer';
+import { PortalItshopPatternAdmin, PortalItshopPatternPrivate } from '@imx-modules/imx-api-qer';
 import {
   CollectionLoadParameters,
   CompareOperator,
   DisplayColumns,
+  EntitySchema,
   FilterType,
   TypedEntity,
-} from 'imx-qbm-dbts';
+  TypedEntityCollectionData,
+} from '@imx-modules/imx-qbm-dbts';
 
 import {
   AuthenticationService,
-  BusyService,
   ClassloggerService,
   ConfirmationService,
-  DataSourceToolbarSettings,
-  DataSourceWrapper,
-  DataTableComponent,
+  DataViewInitParameters,
+  DataViewSource,
   HELP_CONTEXTUAL,
   HelpContextualValues,
+  ISessionState,
   SnackBarService,
+  calculateSidesheetWidth,
 } from 'qbm';
 import { QerPermissionsService } from '../admin/qer-permissions.service';
+import { ItShopPatternChangedType } from './itshop-pattern-changed.enum';
+import { ItshopPatternCreateService } from './itshop-pattern-create-sidesheet/itshop-pattern-create.service';
 import { ItshopPatternSidesheetComponent } from './itshop-pattern-sidesheet/itshop-pattern-sidesheet.component';
 import { ItshopPatternService } from './itshop-pattern.service';
-import { ItshopPatternCreateService } from './itshop-pattern-create-sidesheet/itshop-pattern-create.service';
-import { ItShopPatternChangedType } from './itshop-pattern-changed.enum';
 
 /**
  * Component that shows a list of all product bundles (internal names are itshop pattern and request templates) of the current user
@@ -64,33 +66,25 @@ import { ItShopPatternChangedType } from './itshop-pattern-changed.enum';
   selector: 'imx-itshop-pattern',
   templateUrl: './itshop-pattern.component.html',
   styleUrls: ['./itshop-pattern.component.scss'],
+  providers: [DataViewSource],
 })
 export class ItshopPatternComponent implements OnInit, OnDestroy {
   /**
-   * the wrapper component for the  {@link DataSourceToolbar|dataSourceToolbar}.
-   */
-  public dstWrapper: DataSourceWrapper<PortalItshopPatternAdmin>;
-
-  public dstSettings: DataSourceToolbarSettings;
-
-  /**
    * The list of all selected product bundles.
    */
-  public selectedPatterns: PortalItshopPatternAdmin[] = [];
+  public selectedPatterns: (PortalItshopPatternPrivate | PortalItshopPatternAdmin)[] = [];
 
   /**
    * Indicates wether the component should be shown for shop admins or not.
    */
   public adminMode: boolean;
 
-  public busyService = new BusyService();
-
-  @ViewChild(DataTableComponent) public table: DataTableComponent<TypedEntity>;
-
   public readonly status = {
     enabled: (pattern: PortalItshopPatternAdmin): boolean => this.canBeEditedAndDeleted(pattern),
   };
   public helpContextId: HelpContextualValues;
+  public entitySchema: EntitySchema;
+  public readonly DisplayColumns = DisplayColumns;
 
   private readonly subscriptions: Subscription[] = [];
   private currentUserUid: string;
@@ -104,46 +98,38 @@ export class ItshopPatternComponent implements OnInit, OnDestroy {
     private readonly translate: TranslateService,
     private readonly logger: ClassloggerService,
     private readonly confirmationService: ConfirmationService,
-    authentication: AuthenticationService
+    authentication: AuthenticationService,
+    public dataSource: DataViewSource<PortalItshopPatternAdmin | PortalItshopPatternPrivate>,
   ) {
-    this.subscriptions.push(authentication.onSessionResponse.subscribe((sessionState) => (this.currentUserUid = sessionState.UserUid)));
+    this.subscriptions.push(
+      authentication.onSessionResponse.subscribe((sessionState: ISessionState) => (this.currentUserUid = sessionState.UserUid || '')),
+    );
   }
 
   public async ngOnInit(): Promise<void> {
-    const isBusy = this.busyService.beginBusy();
+    this.patternService.handleOpenLoader();
     try {
       this.adminMode = await this.qerPermissionService.isShopAdmin();
 
       this.helpContextId = this.adminMode ? HELP_CONTEXTUAL.RequestTemplates : HELP_CONTEXTUAL.RequestTemplatesUser;
 
-      const entitySchema = this.adminMode ? this.patternService.itshopPatternAdminSchema : this.patternService.itshopPatternPrivateSchema;
-      this.dstWrapper = new DataSourceWrapper(
-        (state, requestOpts, isInitial) =>
-          isInitial
-            ? Promise.resolve({ totalCount: 0, Data: [] })
-            : this.adminMode
-            ? this.patternService.getPublicPatterns(state, requestOpts)
-            : this.patternService.getPrivatePatterns(state, requestOpts),
-        [entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME], entitySchema.Columns.UID_Person, entitySchema.Columns.IsPublicPattern],
-        entitySchema,
-        undefined,
-        'itshop-pattern'
-      );
+      this.entitySchema = this.adminMode ? this.patternService.itshopPatternAdminSchema : this.patternService.itshopPatternPrivateSchema;
     } finally {
-      isBusy.endBusy();
+      this.patternService.handleCloseLoader();
     }
-    await this.getData(undefined);
+    await this.getData();
   }
 
   public ngOnDestroy(): void {
     this.subscriptions.forEach((s) => s.unsubscribe());
   }
 
-  public isMyPattern(pattern: PortalItshopPatternPrivate | PortalItshopPatternAdmin): boolean {
+  public isMyPattern(entity: TypedEntity): boolean {
+    const pattern = entity as PortalItshopPatternPrivate | PortalItshopPatternAdmin;
     return this.currentUserUid === pattern.UID_Person.value;
   }
 
-  public canBeEditedAndDeleted(pattern: PortalItshopPatternPrivate | PortalItshopPatternAdmin): boolean {
+  public canBeEditedAndDeleted(pattern: TypedEntity): boolean {
     return this.isMyPattern(pattern) || this.adminMode;
   }
 
@@ -155,58 +141,59 @@ export class ItshopPatternComponent implements OnInit, OnDestroy {
       })
     ) {
       await this.patternService.delete(selectedPattern ? [selectedPattern] : this.selectedPatterns, this.adminMode);
-      this.getData();
-      this.table.clearSelection();
+      this.dataSource.selection.clear();
+      this.dataSource.updateState();
     }
   }
 
-  public async publish(selectedPatterns: PortalItshopPatternPrivate[] | PortalItshopPatternAdmin[]): Promise<void> {
+  public async publish(selectedPatterns: TypedEntity[]): Promise<void> {
     await this.patternService.makePublic(selectedPatterns, true);
-    this.getData();
-    this.table.clearSelection();
+    this.dataSource.selection.clear();
+    this.dataSource.updateState();
   }
 
-  public async unpublish(selectedPatterns: PortalItshopPatternPrivate[] | PortalItshopPatternAdmin[]): Promise<void> {
+  public async unpublish(selectedPatterns: TypedEntity[]): Promise<void> {
     await this.patternService.makePublic(selectedPatterns, false);
-    this.getData();
-    this.table.clearSelection();
+    this.dataSource.selection.clear();
+    this.dataSource.updateState();
   }
 
   public async createNewPattern(): Promise<void> {
     if (await this.patternCreateService.createNewPattern(true)) {
-      this.getData();
+      this.dataSource.updateState();
     }
   }
 
-  public async getData(parameter?: CollectionLoadParameters): Promise<void> {
-    const isBusy = this.busyService.beginBusy();
-    try {
-      const parameters = {
-        ...parameter,
-        ...{ OrderBy: 'Ident_ShoppingCartPattern asc' },
-      };
-      const dstSettings = await this.dstWrapper.getDstSettings(
-        parameters,
-        { signal: this.patternService.abortController.signal }
-      );
-      if (dstSettings) {
-        this.dstSettings = dstSettings;
-      }
-    } finally {
-      isBusy.endBusy();
-    }
-  }
-
-  public onSearch(keywords: string): Promise<void> {
-    this.patternService.abortCall();
-    return this.getData({ search: keywords });
+  public async getData(): Promise<void> {
+    this.dataSource.itemStatus = this.status;
+    const dataViewInitParameters: DataViewInitParameters<PortalItshopPatternPrivate | PortalItshopPatternAdmin> = {
+      execute: this.adminMode
+        ? (params: CollectionLoadParameters, signal: AbortSignal): Promise<TypedEntityCollectionData<PortalItshopPatternAdmin>> =>
+            this.patternService.getPublicPatterns(params, signal)
+        : (params: CollectionLoadParameters, signal: AbortSignal): Promise<TypedEntityCollectionData<PortalItshopPatternPrivate>> =>
+            this.patternService.getPrivatePatterns(params, signal),
+      schema: this.entitySchema,
+      columnsToDisplay: [
+        this.entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME],
+        this.entitySchema.Columns.UID_Person,
+        this.entitySchema.Columns.IsPublicPattern,
+      ],
+      highlightEntity: (entity: PortalItshopPatternPrivate | PortalItshopPatternAdmin) => {
+        this.viewDetails(entity);
+      },
+      selectionChange: (selection: (PortalItshopPatternPrivate | PortalItshopPatternAdmin)[]) => {
+        this.logger.trace(this, 'selection changed', selection);
+        this.selectedPatterns = selection;
+      },
+    };
+    this.dataSource.init(dataViewInitParameters);
   }
 
   public selectedItemsCanBePublished(): boolean {
     return (
       this.selectedPatterns != null &&
       this.selectedPatterns.length > 0 &&
-      this.selectedPatterns.every((item) => this.isMyPattern(item) && !item.IsPublicPattern.value)
+      this.selectedPatterns.every((item: PortalItshopPatternAdmin) => this.isMyPattern(item) && !item.IsPublicPattern.value)
     );
   }
 
@@ -214,7 +201,7 @@ export class ItshopPatternComponent implements OnInit, OnDestroy {
     return (
       this.selectedPatterns != null &&
       this.selectedPatterns.length > 0 &&
-      this.selectedPatterns.every((item) => this.isMyPattern(item) && item.IsPublicPattern.value)
+      this.selectedPatterns.every((item: PortalItshopPatternAdmin) => this.isMyPattern(item) && item.IsPublicPattern.value)
     );
   }
 
@@ -226,18 +213,10 @@ export class ItshopPatternComponent implements OnInit, OnDestroy {
     );
   }
 
-  public onSelectionChanged(items: PortalItshopPatternAdmin[]): void {
-    this.logger.trace(this, 'selection changed', items);
-    this.selectedPatterns = items;
-  }
-
-  public async onHighlightedEntityChanged(selectedPattern: PortalItshopPatternPrivate | PortalItshopPatternAdmin): Promise<void> {
-    await this.viewDetails(selectedPattern);
-  }
-
   private async viewDetails(selectedPattern: PortalItshopPatternPrivate | PortalItshopPatternAdmin): Promise<void> {
     const isMyPattern = this.isMyPattern(selectedPattern);
-    const canEditAndDelete = this.canBeEditedAndDeleted(selectedPattern);    const selectedPatternId = selectedPattern.GetEntity().GetKeys()[0];
+    const canEditAndDelete = this.canBeEditedAndDeleted(selectedPattern);
+    const selectedPatternId = selectedPattern.GetEntity().GetKeys()[0];
     const pattern = isMyPattern
       ? await this.patternService.getPrivatePattern(selectedPatternId)
       : await this.getPublicPattern(selectedPatternId);
@@ -249,11 +228,11 @@ export class ItshopPatternComponent implements OnInit, OnDestroy {
     const result = await this.sidesheet
       .open(ItshopPatternSidesheetComponent, {
         title,
-        subTitle: pattern.Ident_ShoppingCartPattern.value,
+        subTitle: pattern?.Ident_ShoppingCartPattern.value,
         panelClass: 'imx-sidesheet',
         disableClose: true,
         padding: '0',
-        width: '600px',
+        width: calculateSidesheetWidth(),
         testId: 'pattern-details-sidesheet',
         data: {
           pattern,

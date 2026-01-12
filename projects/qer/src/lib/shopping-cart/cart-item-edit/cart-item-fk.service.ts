@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,8 +26,7 @@
 
 import { Injectable } from '@angular/core';
 
-import { ParameterData } from 'imx-qbm-dbts';
-import { FkProviderItem, IFkCandidateProvider, InteractiveEntityWriteData } from 'imx-qbm-dbts';
+import { FkProviderItem, IFkCandidateProvider, InteractiveEntityWriteData, ParameterData } from '@imx-modules/imx-qbm-dbts';
 import { QerApiService } from '../../qer-api-client.service';
 
 @Injectable({
@@ -38,54 +37,54 @@ export class CartItemFkService {
 
   public getFkProviderItemsInteractive(
     interactiveEntity: { InteractiveEntityWriteData: InteractiveEntityWriteData },
-    parameterData: ParameterData
+    parameterData: ParameterData,
   ): IFkCandidateProvider {
     const qerClient = this.qerClient;
 
     return new (class implements IFkCandidateProvider {
-      // AbortController
-      private abortController = new AbortController();
-
       getProviderItem(_columnName, fkTableName) {
-        if (parameterData.Property.FkRelation) {
+        if (parameterData.Property?.FkRelation != null) {
           return this.getFkProviderItemInteractive(
             interactiveEntity,
-            parameterData.Property.ColumnName,
-            parameterData.Property.FkRelation.ParentTableName
+            parameterData.Property.ColumnName || '',
+            parameterData.Property.FkRelation.ParentTableName || '',
+            parameterData.Property.FkRelation.ParentColumnName,
           );
         }
 
-        if (parameterData.Property.ValidReferencedTables) {
+        if (parameterData.Property?.ValidReferencedTables != null) {
           const t = parameterData.Property.ValidReferencedTables.map((parentTableRef) =>
-            this.getFkProviderItemInteractive(interactiveEntity, parameterData.Property.ColumnName, parentTableRef.TableName)
+            this.getFkProviderItemInteractive(
+              interactiveEntity,
+              parameterData.Property?.ColumnName || '',
+              parentTableRef.TableName || '',
+              'XObjectKey',
+            ),
           ).filter((t) => t.fkTableName == fkTableName);
           if (t.length == 1) return t[0];
-          return null;
+          return undefined;
         }
 
-        return null;
+        return undefined;
       }
 
       private getFkProviderItemInteractive(
         interactiveEntity: { InteractiveEntityWriteData: InteractiveEntityWriteData },
         columnName: string,
-        fkTableName: string
+        fkTableName: string,
+        fkColumnName?: string,
       ): FkProviderItem {
         return {
           columnName,
           fkTableName,
+          fkColumnName: fkColumnName === '' ? undefined : fkColumnName,
           parameterNames: ['OrderBy', 'StartIndex', 'PageSize', 'filter', 'search'],
           load: async (__, parameters?) => {
-            if (parameters?.search !== undefined) {
-              // abort the request only while searching
-              this.abortCall();
-            }
             return qerClient.client.portal_cartitem_interactive_parameter_candidates_post(
               columnName,
               fkTableName,
               interactiveEntity.InteractiveEntityWriteData,
               parameters,
-              { signal: this.abortController.signal }
             );
           },
           getDataModel: async () => ({}),
@@ -94,15 +93,10 @@ export class CartItemFkService {
               columnName,
               fkTableName,
               interactiveEntity.InteractiveEntityWriteData,
-              { parentkey: parentkey }
+              { parentkey: parentkey },
             );
           },
         };
-      }
-
-      private abortCall(): void {
-        this.abortController.abort();
-        this.abortController = new AbortController();
       }
     })();
   }

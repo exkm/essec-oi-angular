@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,9 +26,20 @@
 
 import { Injectable } from '@angular/core';
 import { Route, Router } from '@angular/router';
+import { ProjectConfig } from '@imx-modules/imx-api-qbm';
+import { RoleExtendedDataWrite } from '@imx-modules/imx-api-qer';
 
-import { DynamicMethodService, ImxTranslationProviderService, imx_SessionService, MenuService, ExtService, HELP_CONTEXTUAL } from 'qbm';
-import { PortalAdminRoleOrg, PortalPersonRolemembershipsOrg, PortalRespOrg, V2ApiClientMethodFactory } from 'imx-api-rmb';
+import { PortalAdminRoleOrg, PortalPersonRolemembershipsOrg, PortalRespOrg, V2ApiClientMethodFactory } from '@imx-modules/imx-api-rmb';
+import {
+  CollectionLoadParameters,
+  EntityCollectionData,
+  EntitySchema,
+  ExtendedTypedEntityCollection,
+  MethodDefinition,
+  MethodDescriptor,
+  WriteExtTypedEntity,
+} from '@imx-modules/imx-qbm-dbts';
+import { DynamicMethodService, ExtService, HELP_CONTEXTUAL, ImxTranslationProviderService, MenuService, imx_SessionService } from 'qbm';
 import {
   BaseTreeEntitlement,
   BaseTreeRoleRestoreHandler,
@@ -36,6 +47,7 @@ import {
   IdentityRoleMembershipsService,
   MyResponsibilitiesRegistryService,
   QerApiService,
+  QerPermissionsService,
   RoleService,
   RolesOverviewComponent,
   isAuditor,
@@ -45,23 +57,11 @@ import {
 import { OrgDataModel } from './org-data-model';
 import { OrgMembership } from './org-membership';
 import { RmbApiService } from './rmb-api-client.service';
-import {
-  EntitySchema,
-  ExtendedTypedEntityCollection,
-  WriteExtTypedEntity,
-  CollectionLoadParameters,
-  EntityCollectionData,
-  MethodDescriptor,
-  MethodDefinition,
-} from 'imx-qbm-dbts';
-import { RoleExtendedDataWrite } from 'imx-api-qer';
 import { TeamRoleComponent } from './team-role/team-role.component';
-import { ProjectConfig } from 'imx-api-qbm';
 
 @Injectable({ providedIn: 'root' })
 export class InitService {
   protected readonly orgTag = 'Org';
-  private abortController = new AbortController();
 
   constructor(
     private readonly router: Router,
@@ -75,7 +75,8 @@ export class InitService {
     private readonly roleService: RoleService,
     private readonly identityRoleMembershipService: IdentityRoleMembershipsService,
     private readonly myResponsibilitiesRegistryService: MyResponsibilitiesRegistryService,
-    private readonly extService: ExtService
+    private readonly extService: ExtService,
+    private readonly qerPermissionsService: QerPermissionsService,
   ) {}
 
   public onInit(routes: Route[]): void {
@@ -90,7 +91,7 @@ export class InitService {
         },
         private getByIdApi: {
           Get_byid(id: string): Promise<ExtendedTypedEntityCollection<WriteExtTypedEntity<RoleExtendedDataWrite>, unknown>>;
-        }
+        },
       ) {}
 
       Get(): Promise<ExtendedTypedEntityCollection<WriteExtTypedEntity<RoleExtendedDataWrite>, unknown>> {
@@ -112,7 +113,7 @@ export class InitService {
       (uid) => this.api.client.portal_roles_Org_restore_byid_get(uid),
       (uid) => this.api.client.portal_resp_Org_restore_byid_get(uid),
       (uidRole, actions) => this.api.client.portal_roles_Org_restore_byid_post(uidRole, actions),
-      (uidRole, actions) => this.api.client.portal_resp_Org_restore_byid_post(uidRole, actions)
+      (uidRole, actions) => this.api.client.portal_resp_Org_restore_byid_post(uidRole, actions),
     );
 
     this.roleService.targetMap.set(this.orgTag, {
@@ -124,33 +125,31 @@ export class InitService {
       adminType: PortalAdminRoleOrg,
       adminHasHierarchy: true,
       admin: {
-        get: async (parameter: any) => {
-          if (parameter?.search !== undefined) {
-            // abort the request only while searching
-            this.abortCall();
-          }
-          return this.api.client.portal_admin_role_org_get(parameter, { signal: this.abortController.signal });
-        },
+        get: async (parameter: any) => this.api.client.portal_admin_role_org_get(parameter),
       },
       adminSchema: this.api.typedClient.PortalAdminRoleOrg.GetSchema(),
       dataModel: new OrgDataModel(this.api),
       interactiveResp: new ApiWrapper(this.api.typedClient.PortalRespOrgInteractive, this.api.typedClient.PortalRespOrgInteractive),
       interactiveAdmin: new ApiWrapper(
         this.api.typedClient.PortalAdminRoleOrgInteractive,
-        this.api.typedClient.PortalAdminRoleOrgInteractive
+        this.api.typedClient.PortalAdminRoleOrgInteractive,
       ),
-      adminCanCreate: true,
-      respCanCreate: true,
+      adminCanCreate: async () => {
+        return (await this.api.client.portal_roles_config_businessroles_get()).EnableNewOrg;
+      },
+      respCanCreate: async () => {
+        return (await this.api.client.portal_roles_config_businessroles_get()).EnableNewOrg;
+      },
       entitlements: new BaseTreeEntitlement(this.qerApi, this.session, this.dynamicMethodService, this.translator, this.orgTag, (e) =>
-        e.GetColumn('UID_OrgRoot').GetValue()
+        e.GetColumn('UID_OrgRoot').GetValue(),
       ),
       membership: new OrgMembership(this.api, this.session, this.translator),
       canUseRecommendations: true,
       restore,
-      exportMethod: (navigationState: CollectionLoadParameters, isAdmin: boolean) => {
+      exportMethod: (isAdmin: boolean) => {
         const factory = new V2ApiClientMethodFactory();
         return {
-          getMethod: (withProperties: string, PageSize?: number) => {
+          getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
             let method: MethodDescriptor<EntityCollectionData>;
             if (PageSize) {
               method = isAdmin
@@ -172,6 +171,11 @@ export class InitService {
         editHeading: '#LDS#Heading Edit Business Role',
         createSnackbar: '#LDS#The business role has been successfully created.',
       },
+      adminHelpContextId: HELP_CONTEXTUAL.DataExplorerBusinessRolesRoleEntitlements,
+      respHelpContextId: HELP_CONTEXTUAL.MyResponsibilitiesBusinessRolesRoleEntitlements,
+      canEdit: () => {
+        return this.qerPermissionsService.isRoleAdmin();
+      },
     });
 
     this.identityRoleMembershipService.addTarget({
@@ -192,7 +196,7 @@ export class InitService {
     this.dataExplorerRegistryService.registerFactory(
       (preProps: string[], features: string[], projectConfig: ProjectConfig, groups: string[]) => {
         if (!isRoleAdmin(features) && !isRoleStatistics(features) && !isAuditor(groups)) {
-          return;
+          return undefined;
         }
         return {
           instance: RolesOverviewComponent,
@@ -205,7 +209,7 @@ export class InitService {
           name: 'businessroles',
           caption: '#LDS#Menu Entry Business roles',
         };
-      }
+      },
     );
 
     this.myResponsibilitiesRegistryService.registerFactory((preProps: string[], features: string[]) => ({
@@ -225,7 +229,7 @@ export class InitService {
   private setupMenu(): void {
     this.menuService.addMenuFactories((preProps: string[], features: string[], projectConfig: ProjectConfig, groups: string[]) => {
       if (!isRoleAdmin(features) && !isRoleStatistics(features) && !isAuditor(groups)) {
-        return null;
+        return undefined;
       }
       const menu = {
         id: 'ROOT_Data',
@@ -251,10 +255,5 @@ export class InitService {
       config.unshift(route);
     });
     this.router.resetConfig(config);
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

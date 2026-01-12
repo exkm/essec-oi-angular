@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,15 +25,15 @@
  */
 
 import { Injectable } from '@angular/core';
-import { HistoryComparisonData } from 'imx-api-qbm';
-import { IStateOverviewItem, ObjectHistoryEvent } from 'imx-qbm-dbts';
+import { HistoryComparisonData } from '@imx-modules/imx-api-qbm';
+import { IStateOverviewItem, ObjectHistoryEvent } from '@imx-modules/imx-qbm-dbts';
 import moment from 'moment-timezone';
 import { MetadataService } from '../base/metadata.service';
 import { ObjectHistoryApiService } from './object-history-api.service';
 
 export interface ObjectHistoryParameters {
-  table: string;
-  uid: string;
+  table?: string | null;
+  uid?: string | null;
 }
 
 @Injectable({
@@ -42,22 +42,29 @@ export interface ObjectHistoryParameters {
 export class ObjectHistoryService {
   private dataCached: ObjectHistoryEvent[];
 
-  constructor(private readonly apiService: ObjectHistoryApiService, private metadataService: MetadataService) {}
+  constructor(
+    private readonly apiService: ObjectHistoryApiService,
+    private metadataService: MetadataService,
+  ) {}
 
   public async get(parameters: ObjectHistoryParameters, fetchRemote: boolean = true): Promise<ObjectHistoryEvent[]> {
     if (fetchRemote || this.dataCached == null) {
-      this.dataCached = (await this.apiService.getHistoryData(parameters.table, parameters.uid))
-        .map((x) => x.Events)
-        .reduce((a, b) => a.concat(b))
-        .sort((eventA, eventB) => moment(eventB.ChangeTime).diff(moment(eventA.ChangeTime)));
+      this.dataCached =
+        parameters.table && parameters.uid
+          ? (await this.apiService.getHistoryData(parameters.table, parameters.uid))
+              ?.map((x) => x.Events)
+              ?.reduce((a, b) => (a ?? []).concat(b ?? []))
+              ?.sort((eventA, eventB) => moment(eventB.ChangeTime).diff(moment(eventA.ChangeTime))) ?? []
+          : [];
     }
+
     return this.dataCached;
   }
 
   public async getStateOverviewItems(table: string, uid: string): Promise<IStateOverviewItem[] | undefined> {
     let stateOverviewItems = (await this.apiService.getHistoryData(table, uid))
       .map((x) => x.StateOverviewItems)
-      .reduce((a, b) => a.concat(b));
+      .reduce((a, b) => (a ?? []).concat(b ?? []));
     return stateOverviewItems;
   }
 
@@ -65,8 +72,8 @@ export class ObjectHistoryService {
     let historyComparisonData = await this.apiService.getHistoryComparisonData(table, uid, options);
     // Update tableName with translated display name
     for await (const item of historyComparisonData) {
-      await this.metadataService.updateNonExisting([item.TableName]);
-      item.TableName = this.metadataService.tables[item.TableName].Display;
+      await this.metadataService.updateNonExisting([item.TableName ?? '']);
+      item.TableName = this.metadataService.tables[item.TableName ?? '']?.Display;
     }
     return historyComparisonData;
   }

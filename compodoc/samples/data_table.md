@@ -2,21 +2,23 @@
 
 A frequently recurring task is the representation of data in tables. The IMX QBM library offers components that facilitate the visualization of data and take the special IMX data structure into account.
 
-Data tables offer a lot of configuration possibilities. We will present the most important ones in this sample.
+Data tables offer a lot of configuration possibilities. This example shows you the most important ones.
 
-The two most important modules in this context are "data-source-toolbar" (projects\qbm\src\lib\data-source-toolbar) and "data-table" (projects\qbm\src\lib\data-table).
+The two most important modules in this context are `data-source-toolbar` (projects\qbm\src\lib\data-source-toolbar) and `data-table` (projects\qbm\src\lib\data-table).
 
-The basic structure consists of 3 elements, the data source toolbar, the actual table and a paginator.
+The basic structure consists of three elements:
 
-![overall Structure](../../assets/images/data_table/1-overall-structure.png)
+- the data source toolbar
+- the actual table
+- a paginator
 
-In addition to the ability to search, filter, etc, the Data Source Toolbar contains a Data Source component that is used by the Data Table and the Paginator to display data and move within the data set. Think of the DST (Data Source Toolbar) as a link between the Data Table and the Paginator.
+![overall Structure](../assets/images/data_table/1-overall-structure.png)
 
+In addition to the ability to search, filter, and so on, the data source toolbar contains a data source component that is used by the data table and the paginator to display data and move within the data set. The data source toolbar is a link between the data table and the paginator.
 
-The "Hello World" version of the Data Table component looks like as follow.
+The "Hello World" version of the data table component looks like this.
 
-> Code
-``` html
+```html
 <h1 class="mat-headline">{{ '#LDS#Identities' | translate }}</h1>
 
 <imx-data-source-toolbar
@@ -25,18 +27,12 @@ The "Hello World" version of the Data Table component looks like as follow.
   (navigationStateChanged)="onNavigationStateChanged($event)"
 ></imx-data-source-toolbar>
 
-<imx-data-table
-  [dst]="dst"
-  mode="auto"
->
-</imx-data-table>
+<imx-data-table [dst]="dst" mode="auto"> </imx-data-table>
 
 <imx-data-source-paginator [dst]="dst"></imx-data-source-paginator>
 ```
 
-> Code 
-``` ts
-
+```ts
 @Component({
   selector: 'imx-select-identity',
   templateUrl: './select-identity.component.html',
@@ -52,10 +48,7 @@ export class SelectIdentityComponent implements OnInit {
 
   constructor(private readonly qerApiClient: QerApiService) {
     this.schema = this.qerApiClient.typedClient.PortalPersonAll.GetSchema();
-    this.displayedColumns = [
-      this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME],
-      this.schema.Columns.DefaultEmailAddress
-    ];
+    this.displayedColumns = [this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME], this.schema.Columns.DefaultEmailAddress];
   }
 
   public async ngOnInit(): Promise<void> {
@@ -80,25 +73,19 @@ export class SelectIdentityComponent implements OnInit {
     };
   }
 }
-
 ```
 
-The minimum set of properties that must be set are "EntitySchema", "DisplayColumns" and "CollectionLoadParameters". 
+The minimum set of properties that must be specified are `EntitySchema`, `DisplayColumns` and `CollectionLoadParameters`.
 
-Three places in the .ts Datei are worth to be highlighted.
+The following parts of the .ts Datei are important.
 
-> Code
-``` ts
- this.displayedColumns = [
-      this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME],
-      this.schema.Columns.DefaultEmailAddress
-    ];
+```ts
+this.displayedColumns = [this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME], this.schema.Columns.DefaultEmailAddress];
 ```
 
-"displayedColumns" defines which columns the table should display.
+`displayedColumns` defines which columns the table should display.
 
-> Code
-``` ts
+```ts
   public async onNavigationStateChanged(newState?: CollectionLoadParameters): Promise<void> {
     if (newState) {
       this.navigationState = newState;
@@ -107,10 +94,9 @@ Three places in the .ts Datei are worth to be highlighted.
   }
 ```
 
-This event handler is called every time the state of the data changes, e.g. when the user navigates to the next page.
+This event handler is called every time the state of the data changes, for example when the user navigates to the next page.
 
-> Code
-``` ts
+```ts
  private async navigate(): Promise<void> {
     const data = await this.qerApiClient.typedClient.PortalPersonAll.Get(this.navigationState);
 
@@ -122,31 +108,26 @@ This event handler is called every time the state of the data changes, e.g. when
     };
   }
 ```
-The "navigate()" method retrievs data from the API server. The actual request is made by calling the API client ("this.qerApiClient.typedClient.PortalPersonAll.Get(this.navigationState)"). The concept of API clients is described in a separate sample.
+
+The `navigate()` method retrieves data from the API Server. The actual request is made by calling the API client (`this.qerApiClient.typedClient.PortalPersonAll.Get(this.navigationState)`). The concept of API clients is described in another example.
 
 The first version of the component looks like this.
 
-![First Version](../../assets/images/data_table/2-first-version.png)
+![First Version](../assets/images/data_table/2-first-version.png)
 
 ## Designing the table
 
-The table above shows two fields that are rendered automatically. It is also possible to design columns manually. Whether the table is rendered automatically or manually is controlled by the "mode" input field.
+The table now shows two fields that are rendered automatically. It is also possible to design columns manually. Whether the table is rendered automatically or manually is controlled by the `mode` input field.
 
-> Code
-``` html
-<imx-data-table
-  [dst]="dst"
-  mode="auto"
->
-</imx-data-table>
+```html
+<imx-data-table [dst]="dst" mode="auto"> </imx-data-table>
 ```
 
-"mode" can take two values: "auto" and "manual". 
+`mode` can take two values: `auto` and `manual`.
 
-To display the previous table in manual mode, we need to add the two columns to the html template.
+To display the table in manual mode, the two columns must be added to the html template.
 
-> Code
-``` html
+```html
 <imx-data-table [dst]="dst" mode="manual">
   <imx-data-table-column [entityColumn]="schema?.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]">
     <ng-template let-item>
@@ -160,12 +141,10 @@ To display the previous table in manual mode, we need to add the two columns to 
   </imx-data-table-column>
 </imx-data-table>
 ```
-In the next step we will add a new column to the table containing a button and slightly modify the first column.
 
-The first column currently shows the default display of the object. We want to add a second row that indicates whether the person is a primary identity or not.
+The first column currently shows the default display name of the object. A second row that indicates whether the person is a primary identity or not is added.
 
-> Code
-``` html
+```html
 <imx-data-table [dst]="dst" mode="manual">
   <imx-data-table-column [entityColumn]="schema?.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]">
     <ng-template let-item>
@@ -181,24 +160,21 @@ The first column currently shows the default display of the object. We want to a
 </imx-data-table>
 ```
 
-Next we will add a third column that will contain a button. To display data of an object the table uses the "<imx-data-table-column>" tag. To display other types of elements, such as buttons, we use the "<imx-data-table-generic-column>" tag.
-Before we can display the button, we need to add the new synthetic column to the columns to be displayed. This is done in the *.ts file.
+In the following, a third column that contains a button is added. To display data of an object, the table uses the `<imx-data-table-column>` tag. To display other types of elements, such as buttons, the `<imx-data-table-generic-column>` tag is used.
+Before the button can be displayed, the new column must be added to the columns to be displayed. This is done in the `*.ts` file.
 
-> Code
-``` ts
- this.displayedColumns = [
-      this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME],
-      this.schema.Columns.DefaultEmailAddress,
-      {
-        ColumnName: 'viewDetailsButton',
-        Type: ValType.String
-      }
-    ];
+```ts
+this.displayedColumns = [
+  this.schema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME],
+  this.schema.Columns.DefaultEmailAddress,
+  {
+    ColumnName: 'viewDetailsButton',
+    Type: ValType.String,
+  },
+];
 ```
 
-
-> Code
-``` html
+```html
 <imx-data-table [dst]="dst" mode="manual">
   <imx-data-table-column [entityColumn]="schema?.Columns[DisplayColumns.DISPLAY_PROPERTYNAME]">
     <ng-template let-item>
@@ -213,27 +189,25 @@ Before we can display the button, we need to add the new synthetic column to the
   </imx-data-table-column>
   <imx-data-table-generic-column columnName="viewDetailsButton">
     <ng-template>
-      <button mat-button color="primary">
-        {{ '#LDS#Details' | translate }}
-      </button>
+      <button mat-button color="primary">{{ '#LDS#Details' | translate }}</button>
     </ng-template>
   </imx-data-table-generic-column>
 </imx-data-table>
 ```
 
-The extended component now looks like this.
+The final result looks like this.
 
-![Version with search enabled](../../assets/images/data_table/4-table-with-search.png)
+![Version with buttons](../assets/images/data_table/4-table-with-buttons.png)
 
 ## Adding search
 
-Enabling search is pretty straightforward. 
-To do this, you must first enable the "search" option and secondly implement a method that processes the output of the "search" output parameter. 
+To add a search bar, the `search` option must be enabled and a method that processes the output of the `search` output parameter must be implemented.
 
 The following code snippets shows these changes.
 
 > Code
-``` html
+
+```html
 <imx-data-source-toolbar
   #dst
   [settings]="dstSettings"
@@ -244,7 +218,8 @@ The following code snippets shows these changes.
 ```
 
 > Code
-``` ts
+
+```ts
   public async onSearch(keywords: string): Promise<void> {
     this.navigationState.StartIndex = 0;
     this.navigationState.search = keywords;
@@ -252,10 +227,4 @@ The following code snippets shows these changes.
   }
 ```
 
-
-![Version with search enabled](../../assets/images/data_table/3-table-with-search-enabled.png)
-
-
-
-
-
+![Version with search enabled](../assets/images/data_table/3-table-with-search-enabled.png)

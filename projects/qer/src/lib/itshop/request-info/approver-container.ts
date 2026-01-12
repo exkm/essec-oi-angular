@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { EntityCollectionData, EntityData, MultiValueProperty } from 'imx-qbm-dbts';
+import { EntityCollectionData, EntityData, MultiValueProperty } from '@imx-modules/imx-qbm-dbts';
 
 import { ClassloggerService } from 'qbm';
 import { OrderedWorkingStep } from './ordered-working-step.interface';
@@ -61,31 +61,34 @@ export class ApproverContainer {
       VI_ITShop_CurrentApproversCanBeSeen?: boolean;
       VI_ITShop_NextApproverCanBeSeen?: boolean;
     } = {},
-    private logger?: ClassloggerService
+    private logger?: ClassloggerService,
   ) {
-    this.isInWorkflow = this.request.isInWorkflow;
+    this.isInWorkflow = this.request.isInWorkflow ?? false;
 
     if (this.config?.VI_ITShop_NextApproverCanBeSeen || this.config?.VI_ITShop_CurrentApproversCanBeSeen) {
-      this.initApproverContainer(this.config.VI_ITShop_CurrentApproversCanBeSeen, this.config.VI_ITShop_NextApproverCanBeSeen);
+      this.initApproverContainer(
+        this.config.VI_ITShop_CurrentApproversCanBeSeen ?? false,
+        this.config.VI_ITShop_NextApproverCanBeSeen ?? false,
+      );
     } else {
       this.initApproverContainer(true, true);
     }
   }
 
   public getApproverSortedByStep(future = true): { display: string; data: EntityData[] }[] {
-    const ret = [];
+    const ret: { display: string; data: EntityData[] }[] = [];
     const steps = [
       ...new Set(
-        this.request.pwoData.WorkflowSteps?.Entities.sort((a, b) => a.Columns.LevelNumber.Value - b.Columns.LevelNumber.Value).map(
+        this.request.pwoData.WorkflowSteps?.Entities?.sort((a, b) => a.Columns?.LevelNumber.Value - b.Columns?.LevelNumber.Value).map(
           (elem) =>
-            elem.Columns.UID_QERWorkingStep.Value +
+            elem.Columns?.UID_QERWorkingStep.Value +
             MultiValueProperty.DefaultSeparator +
-            (elem.Columns.Ident_PWODecisionStep.DisplayValue ?? elem.Columns.Ident_PWODecisionStep.Value)
-        )
+            (elem.Columns?.Ident_PWODecisionStep.DisplayValue ?? elem.Columns?.Ident_PWODecisionStep.Value),
+        ),
       ),
     ];
 
-    this.logger.trace(this, 'following approval steps are available', steps);
+    this.logger?.trace(this, 'following approval steps are available', steps);
 
     steps.forEach((element) => {
       const uid = element.split(MultiValueProperty.DefaultSeparator)[0];
@@ -93,18 +96,18 @@ export class ApproverContainer {
       const approver = future
         ? this.approverFuture?.filter(
             (workflowData, index, newArray) =>
-              workflowData.Columns.UID_QERWorkingStep.Value === uid &&
-              newArray.findIndex((checkData) => checkData.Columns.UID_PersonHead.Value === workflowData.Columns.UID_PersonHead.Value) ===
-                index
+              workflowData.Columns?.UID_QERWorkingStep.Value === uid &&
+              newArray.findIndex((checkData) => checkData.Columns?.UID_PersonHead.Value === workflowData.Columns?.UID_PersonHead.Value) ===
+                index,
           )
         : this.approverNow?.filter(
             (workflowData, index, newArray) =>
-              workflowData.Columns.UID_QERWorkingStep.Value === uid &&
-              newArray.findIndex((checkData) => checkData.Columns.UID_PersonHead.Value === workflowData.Columns.UID_PersonHead.Value) ===
-                index
+              workflowData.Columns?.UID_QERWorkingStep.Value === uid &&
+              newArray.findIndex((checkData) => checkData.Columns?.UID_PersonHead.Value === workflowData.Columns?.UID_PersonHead.Value) ===
+                index,
           );
 
-      this.logger.trace(this, `analysing ${future ? 'future' : 'current'} step ${uid} (${display}):`, approver);
+      this.logger?.trace(this, `analysing ${future ? 'future' : 'current'} step ${uid} (${display}):`, approver);
 
       if (approver?.length > 0) {
         ret.push({ display: display, data: approver });
@@ -114,16 +117,18 @@ export class ApproverContainer {
     return ret;
   }
 
-
-  public  getApproverAdditionalInfo(approver: { display: string, data: EntityData[] }[], additionalInfoDisplay: string):{[key:string]: {[key:string]: {string}}}
-  {
+  public getApproverAdditionalInfo(
+    approver: { display: string; data: EntityData[] }[],
+    additionalInfoDisplay: string,
+  ): { [key: string]: { [key: string]: { string } } } {
     const returnValue = {};
     for (const elem of approver) {
       returnValue[elem.display] = {};
-      for(const data of elem.data){
-        if(data.Columns.UID_ComplianceRule?.Value)
-          returnValue[elem.display][data.Columns.UID_PersonHead.DisplayValue] = `(${additionalInfoDisplay}: ${(data.Columns.UID_ComplianceRule?.DisplayValue ?? '')})`;
-       }
+      for (const data of elem.data) {
+        if (data.Columns?.UID_ComplianceRule?.Value)
+          returnValue[elem.display][data.Columns.UID_PersonHead.DisplayValue] =
+            `(${additionalInfoDisplay}: ${data.Columns.UID_ComplianceRule?.DisplayValue ?? ''})`;
+      }
     }
     return returnValue;
   }
@@ -137,25 +142,32 @@ export class ApproverContainer {
     const orderedWorkingSteps = this.buildOrderedWorkingSteps();
     this.logger?.trace(this, 'working steps with order', orderedWorkingSteps);
 
-    this.canSeeSteps = this.request.pwoData?.WorkflowSteps?.Entities.length > 0;
+    this.canSeeSteps = !this.request.pwoData?.WorkflowSteps?.Entities ? false : this.request.pwoData?.WorkflowSteps?.Entities.length > 0;
 
     if (canSeeCurrent) {
       const currentSteps = orderedWorkingSteps.filter((step) => step.order === 1);
       this.logger?.trace(this, 'current steps', currentSteps);
 
       this.approverNow =
-        this.request == null || this.request.pwoData == null || this.request.pwoData.WorkflowData == null || currentSteps.length === 0
+        this.request == null ||
+        this.request.pwoData == null ||
+        this.request.pwoData.WorkflowData == null ||
+        this.request.pwoData.WorkflowData.Entities == null ||
+        currentSteps.length === 0
           ? []
-          : this.request.pwoData.WorkflowData.Entities.filter(
+          : this.request.pwoData.WorkflowData?.Entities?.filter(
               (data) =>
                 !this.isDecided(
                   data,
-                  this.request.pwoData.WorkflowData.Entities.filter((elem) => elem.Columns.Decision?.Value !== '')
+                  this.request.pwoData.WorkflowData?.Entities?.filter((elem) => elem.Columns?.Decision?.Value !== '') ?? [],
                 ) &&
-                data.Columns.UID_PersonHead.Value &&
-                currentSteps.some((step) => data.Columns.UID_QERWorkingStep.Value === step.uidWorkingStep) &&
-                this.request.approvers.includes(data.Columns.UID_PersonHead.Value)
-            ).sort((data1, data2) => data1.Columns.UID_PersonHead.DisplayValue.localeCompare(data2.Columns.UID_PersonHead.DisplayValue));
+                data.Columns?.UID_PersonHead.Value &&
+                currentSteps.some((step) => data.Columns?.UID_QERWorkingStep.Value === step.uidWorkingStep) &&
+                this.request.approvers.includes(data.Columns.UID_PersonHead.Value),
+            ).sort(
+              (data1, data2) =>
+                data1.Columns?.UID_PersonHead.DisplayValue?.localeCompare(data2.Columns?.UID_PersonHead.DisplayValue ?? '') ?? 0,
+            );
       this.logger?.trace(this, 'personWantsOrg should be approved by', this.approverNow);
     }
 
@@ -164,13 +176,21 @@ export class ApproverContainer {
       this.logger?.trace(this, 'future steps', futureSteps);
 
       this.approverFuture =
-        this.request == null || this.request.pwoData == null || this.request.pwoData.WorkflowData == null || futureSteps == null
+        this.request == null ||
+        this.request.pwoData == null ||
+        this.request.pwoData.WorkflowData == null ||
+        this.request.pwoData.WorkflowData.Entities == null ||
+        futureSteps == null
           ? []
-          : this.request.pwoData.WorkflowData.Entities.filter(
+          : this.request.pwoData.WorkflowData?.Entities?.filter(
               (data) =>
-                data.Columns.UID_PersonHead.Value &&
-                futureSteps.map((step) => step.uidWorkingStep).includes(data.Columns.UID_QERWorkingStep.Value)
-            ).sort((data1, data2) => data1.Columns.UID_PersonHead.DisplayValue.localeCompare(data2.Columns.UID_PersonHead.DisplayValue));
+                data.Columns?.UID_PersonHead.Value &&
+                futureSteps.map((step) => step.uidWorkingStep).includes(data.Columns?.UID_QERWorkingStep.Value),
+            ).sort((data1, data2) =>
+              (!data1.Columns?.UID_PersonHead?.DisplayValue ? '' : data1.Columns.UID_PersonHead.DisplayValue).localeCompare(
+                !data2.Columns?.UID_PersonHead?.DisplayValue ? '' : data2.Columns.UID_PersonHead.DisplayValue,
+              ),
+            );
       this.logger?.trace(this, 'personWantsOrg should be approved in the future by', this.approverFuture);
     }
   }
@@ -181,8 +201,8 @@ export class ApproverContainer {
   private isDecided(data: EntityData, decidedEntries: EntityData[]): boolean {
     return decidedEntries.some(
       (elem) =>
-        elem.Columns.LevelNumber.Value === data.Columns.LevelNumber.Value &&
-        elem.Columns.SubLevelNumber.Value === data.Columns.SubLevelNumber.Value
+        elem.Columns?.LevelNumber.Value === data.Columns?.LevelNumber.Value &&
+        elem.Columns?.SubLevelNumber.Value === data.Columns?.SubLevelNumber.Value,
     );
   }
 
@@ -190,6 +210,6 @@ export class ApproverContainer {
     if (this.request == null || this.request.pwoData == null || this.request.pwoData.WorkflowSteps == null) {
       return [];
     }
-    return buildWorkingStepsOrdered(this.request.decisionLevel,this.request.qerWorkingMethod, this.request.pwoData.WorkflowSteps);
+    return buildWorkingStepsOrdered(this.request.decisionLevel, this.request.qerWorkingMethod, this.request.pwoData.WorkflowSteps);
   }
 }

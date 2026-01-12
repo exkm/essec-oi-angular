@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,32 +25,32 @@
  */
 
 import { OverlayRef } from '@angular/cdk/overlay';
-import { Component, OnInit, AfterViewInit } from '@angular/core';
+import { AfterViewInit, Component, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { EuiLoadingService, EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 import { map } from 'rxjs/operators';
 
-import { CartCheckResult, CheckMode, ITShopConfig, PortalCartitem, PortalItshopCart } from 'imx-api-qer';
-import { ClassloggerService, SnackBarService, LdsReplacePipe, ConfirmationService } from 'qbm';
-import { UserModelService } from '../user/user-model.service';
-import { ProjectConfigurationService } from '../project-configuration/project-configuration.service';
-import { CartItemsService } from './cart-items.service';
-import { ShoppingCart } from './shopping-cart';
+import { CartCheckResult, CheckMode, ITShopConfig, PortalCartitem, PortalItshopCart } from '@imx-modules/imx-api-qer';
+import { ClassloggerService, ConfirmationService, LdsReplacePipe, SnackBarService, calculateSidesheetWidth } from 'qbm';
+import { ItshopPatternCreateService } from '../itshop-pattern/itshop-pattern-create-sidesheet/itshop-pattern-create.service';
+import { PatternItemCandidate } from '../itshop-pattern/pattern-item-candidate.interface';
 import { ItshopService } from '../itshop/itshop.service';
+import { ProjectConfigurationService } from '../project-configuration/project-configuration.service';
+import { TermsOfUseAcceptComponent } from '../terms-of-use/terms-of-use-accept.component';
+import { UserModelService } from '../user/user-model.service';
+import { CartItemsService } from './cart-items.service';
+import { CartItemCheckStatus } from './cart-items/cart-item-check-status.enum';
 import { ConfirmCartSubmitDialog } from './confirm-cart-submit.dialog';
+import { ShoppingCart } from './shopping-cart';
 import { ShoppingCartSubmitWarningsDialog } from './shopping-cart-submit-warnings.dialog';
 import { ShoppingCartValidator } from './shopping-cart-validator';
-import { ItshopPatternCreateService } from '../itshop-pattern/itshop-pattern-create-sidesheet/itshop-pattern-create.service';
-import { TermsOfUseAcceptComponent } from '../terms-of-use/terms-of-use-accept.component';
-import { CartItemCheckStatus } from './cart-items/cart-item-check-status.enum';
-import { PatternItemCandidate } from '../itshop-pattern/pattern-item-candidate.interface';
 
 @Component({
   templateUrl: './shopping-cart.component.html',
   styleUrls: ['./shopping-cart.component.scss'],
-  selector: 'imx-shopping-cart'
+  selector: 'imx-shopping-cart',
 })
 export class ShoppingCartComponent implements OnInit, AfterViewInit {
   public shoppingCart: ShoppingCart;
@@ -60,28 +60,28 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
   public isEmpty: boolean;
   public canCreateRequestTemplates: boolean;
 
-  private itshopConfig: ITShopConfig;
+  private itshopConfig: ITShopConfig | undefined;
 
   constructor(
+    protected readonly busyService: EuiLoadingService,
     private readonly translate: TranslateService,
     private readonly ldsReplace: LdsReplacePipe,
     private readonly router: Router,
     private readonly confirmationService: ConfirmationService,
     private readonly dialogService: MatDialog,
     private readonly userModelService: UserModelService,
-    private readonly busyService: EuiLoadingService,
     private readonly logger: ClassloggerService,
     private readonly cartItemService: CartItemsService,
     private readonly projectConfig: ProjectConfigurationService,
     private readonly itshopProvider: ItshopService,
     private readonly patternCreateService: ItshopPatternCreateService,
     private readonly snackBarService: SnackBarService,
-    private readonly sideSheet: EuiSidesheetService
-  ) { }
+    private readonly sideSheet: EuiSidesheetService,
+  ) {}
 
   public async ngOnInit(): Promise<void> {
     this.itshopConfig = (await this.projectConfig.getConfig()).ITShopConfig;
-    this.canCreateRequestTemplates = this.itshopConfig.VI_ITShop_ProductSelectionFromTemplate;
+    this.canCreateRequestTemplates = this.itshopConfig?.VI_ITShop_ProductSelectionFromTemplate || false;
   }
 
   public async ngAfterViewInit(): Promise<void> {
@@ -89,7 +89,6 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
   }
 
   public async validate(): Promise<void> {
-
     await this.checkTermsOfUse();
 
     const result = await this.checkShoppingCart();
@@ -101,18 +100,15 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
       await this.getCartItems();
     } finally {
       this.busyService.hide(overlayRef);
-      this.snackBarService.open(
-        { key: message },
-        '#LDS#Close'
-      );
+      this.snackBarService.open({ key: message }, '#LDS#Close');
     }
   }
 
   public async createItshopPattern(cartItems: PortalCartitem[]): Promise<void> {
-    const newPatternItems = cartItems.map(item => { 
-      return { 
-        uidAccProduct: item.UID_AccProduct.value, 
-        display:  item.GetEntity().GetDisplay() 
+    const newPatternItems = cartItems.map((item) => {
+      return {
+        uidAccProduct: item.UID_AccProduct.value,
+        display: item.GetEntity().GetDisplay(),
       } as PatternItemCandidate;
     });
 
@@ -121,9 +117,9 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
 
       const snackbarRef = this.snackBarService.open(
         { key: '#LDS#The product bundle has been successfully created.' },
-        '#LDS#View my product bundles');
+        '#LDS#View my product bundles',
+      );
       snackbarRef.onAction().subscribe(() => this.router.navigate(['itshop/requesttemplates']));
-
     } else {
       this.snackBarService.open({ key: '#LDS#The product bundle could not be created.' });
     }
@@ -132,38 +128,43 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
   public async deleteCart(): Promise<void> {
     const docNr = this.selectedItshopCart.DocumentNumber.value;
 
-    const title = await this.translate.get('#LDS#Heading Delete Shopping Cart {0}')
-      .pipe(map(text => this.ldsReplace.transform(text, docNr))).toPromise();
-    const message = await this.translate.get('#LDS#Are you sure you want to delete all products in the shopping cart "{0}"?')
-      .pipe(map(text => this.ldsReplace.transform(text, docNr))).toPromise();
+    const title = await this.translate
+      .get('#LDS#Heading Delete Shopping Cart {0}')
+      .pipe(map((text) => this.ldsReplace.transform(text, docNr)))
+      .toPromise();
+    const message = await this.translate
+      .get('#LDS#Are you sure you want to delete all products in the shopping cart "{0}"?')
+      .pipe(map((text) => this.ldsReplace.transform(text, docNr)))
+      .toPromise();
 
-    if (await this.confirmationService.confirm({
-      Title: title,
-      Message: message,
-      identifier: 'shoppingcart-delete',
-    })) {
-      const overlayRef = this.showBusyIndicator();
+    if (
+      await this.confirmationService.confirm({
+        Title: title,
+        Message: message,
+        identifier: 'shoppingcart-delete',
+      })
+    ) {
+      this.showBusyIndicator();
 
       try {
-        await this.cartItemService.removeItems(this.shoppingCart.getItems(item => item.UID_ShoppingCartItemParent.value === ''));
+        await this.cartItemService.removeItems(this.shoppingCart.getItems((item) => item.UID_ShoppingCartItemParent.value === '') || []);
         await this.itshopProvider.deleteShoppingCart(this.selectedItshopCart.GetEntity().GetKeys()[0]);
 
         await this.getData(true);
         await this.userModelService.reloadPendingItems();
       } finally {
         this.snackBarService.open({ key: '#LDS#The shopping cart "{0}" has been successfully deleted.', parameters: [docNr] });
-        this.busyService.hide(overlayRef);
+        this.busyService.hide();
       }
     }
   }
 
   public async submitShoppingCart(): Promise<void> {
-
     this.logger.debug(this, 'Submit shopping cart. Check for TermsOfUse...');
 
     await this.checkTermsOfUse();
 
-    this.logger.debug(this, 'Submit shopping cart. Validating cart...')
+    this.logger.debug(this, 'Submit shopping cart. Validating cart...');
     const validator = new ShoppingCartValidator(await this.checkShoppingCart());
 
     this.logger.debug(this, `Check shopping cart. Validation errors: ${validator.hasErrors}`);
@@ -171,10 +172,7 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
 
     if (validator.hasErrors) {
       await this.getCartItems();
-      this.snackBarService.open(
-        { key: '#LDS#At least one request cannot be submitted.' },
-        '#LDS#Close'
-      );
+      this.snackBarService.open({ key: '#LDS#At least one request cannot be submitted.' }, '#LDS#Close');
       return;
     }
 
@@ -182,28 +180,22 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
 
     if (validator.hasWarnings) {
       // Pause spinner and ask for confirmation
-      const submitRef = this.dialogService.open(
-        ShoppingCartSubmitWarningsDialog,
-        {
-          data: {
-            hasErrors: validator.hasErrors,
-            hasWarnings: validator.hasWarnings,
-            warnings: validator.getWarnings(cartItemUid => this.shoppingCart.getItem(cartItemUid))
-          }
-        }
-      );
+      const submitRef = this.dialogService.open(ShoppingCartSubmitWarningsDialog, {
+        data: {
+          hasErrors: validator.hasErrors,
+          hasWarnings: validator.hasWarnings,
+          warnings: validator.getWarnings((cartItemUid) => this.shoppingCart.getItem(cartItemUid)),
+        },
+      });
       confirmSubmit = await submitRef.afterClosed().toPromise();
-    } else if (!this.itshopConfig.VI_ITShop_SubmitOrderImmediately) {
+    } else if (!this.itshopConfig?.VI_ITShop_SubmitOrderImmediately) {
       // Pause spinner and ask for confirmation
       const confirmSubmitRef = this.dialogService.open(ConfirmCartSubmitDialog);
       confirmSubmit = await confirmSubmitRef.afterClosed().toPromise();
     }
 
     if (!confirmSubmit) {
-      this.snackBarService.open(
-        { key: '#LDS#You have canceled the submission of your shopping cart.' },
-        '#LDS#Close'
-      );
+      this.snackBarService.open({ key: '#LDS#You have canceled the submission of your shopping cart.' }, '#LDS#Close');
       await this.getCartItems();
       return;
     }
@@ -213,10 +205,7 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
       const uid = this.selectedItshopCart.GetEntity().GetKeys()[0];
       await this.cartItemService.submit(uid, CheckMode.SubmitWithWarnings);
 
-      this.snackBarService.open(
-        { key: '#LDS#Your shopping cart has been successfully submitted.' },
-        '#LDS#Close'
-      );
+      this.snackBarService.open({ key: '#LDS#Your shopping cart has been successfully submitted.' }, '#LDS#Close');
 
       await this.userModelService.reloadPendingItems();
     } finally {
@@ -237,7 +226,7 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
         this.logger.debug(this, 'get shopping cart list...');
         this.shoppingCartCandidates = (await this.itshopProvider.getCarts()).Data;
 
-        this.isEmpty = (this.shoppingCartCandidates == null || this.shoppingCartCandidates.length === 0);
+        this.isEmpty = this.shoppingCartCandidates == null || this.shoppingCartCandidates.length === 0;
 
         if (this.isEmpty) {
           return;
@@ -245,9 +234,10 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
 
         this.logger.debug(this, 'get shopping cart list - shopping cart candidates', this.shoppingCartCandidates);
 
-        const preSelectedCart = this.selectedItshopCart == null ? null :
-          this.shoppingCartCandidates.find(cart =>
-            cart.DocumentNumber.value === this.selectedItshopCart.DocumentNumber.value);
+        const preSelectedCart =
+          this.selectedItshopCart == null
+            ? null
+            : this.shoppingCartCandidates.find((cart) => cart.DocumentNumber.value === this.selectedItshopCart.DocumentNumber.value);
 
         this.selectedItshopCart = preSelectedCart || this.shoppingCartCandidates[this.shoppingCartCandidates.length - 1];
       }
@@ -274,43 +264,40 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
     }
   }
 
-
   private async getCartItems(): Promise<void> {
     if (this.selectedItshopCart) {
       this.logger.debug(this, 'getCartItems - loading...', this.selectedItshopCart.GetEntity().GetDisplay());
       this.shoppingCart = new ShoppingCart(await this.cartItemService.getItemsForCart(this.selectedItshopCart.GetEntity().GetKeys()[0]));
-      this.logger.debug(
-        this,
-        'getCartItems - shopping cart loaded',
-        this.selectedItshopCart.GetEntity().GetDisplay()
-      );
+      this.logger.debug(this, 'getCartItems - shopping cart loaded', this.selectedItshopCart.GetEntity().GetDisplay());
     } else {
       this.shoppingCart = new ShoppingCart();
       this.logger.debug(this, 'getCartItems - no shopping cart selected');
     }
 
-    this.isEmpty = (this.shoppingCart.numberOfItems === 0 &&
-      (this.shoppingCartCandidates == null || this.shoppingCartCandidates.length <= 1));
+    this.isEmpty =
+      this.shoppingCart.numberOfItems === 0 && (this.shoppingCartCandidates == null || this.shoppingCartCandidates.length <= 1);
   }
 
   private async checkTermsOfUse(): Promise<boolean> {
-
     // get all cart items with terms of uses
-    const itemsWithTermsOfUseToAccecpt = this.shoppingCart.getItems(item =>
-      item.UID_QERTermsOfUse?.value !== null
-      && item.UID_QERTermsOfUse?.value !== ''
-      && item.CheckResult?.value !== CartItemCheckStatus.ok
+    const itemsWithTermsOfUseToAccecpt = this.shoppingCart.getItems(
+      (item) =>
+        item.UID_QERTermsOfUse?.value !== null &&
+        item.UID_QERTermsOfUse?.value !== '' &&
+        item.CheckResult?.value !== CartItemCheckStatus.ok,
     );
 
-    if (itemsWithTermsOfUseToAccecpt.length > 0) {
-      this.logger.debug(this,
-        `There are ${itemsWithTermsOfUseToAccecpt.length} service items with terms of use the user have to accepted.`);
+    if (!!itemsWithTermsOfUseToAccecpt?.length) {
+      this.logger.debug(
+        this,
+        `There are ${itemsWithTermsOfUseToAccecpt.length} service items with terms of use the user have to accepted.`,
+      );
 
       const termsOfUseAccepted = await this.sideSheet
         .open(TermsOfUseAcceptComponent, {
           title: await this.translate.get('#LDS#Heading Accept Terms of Use').toPromise(),
           padding: '0px',
-          width: 'max(600px, 60%)',
+          width: calculateSidesheetWidth(),
           data: {
             acceptCartItems: true,
             cartItems: itemsWithTermsOfUseToAccecpt,
@@ -327,7 +314,6 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
         this.logger.debug(this, 'at least one terms of use was not accepted.');
         return false;
       }
-
     } else {
       this.logger.debug(this, 'there are no service items with terms of use the user have to accepted.');
       return true;
@@ -341,4 +327,3 @@ export class ShoppingCartComponent implements OnInit, AfterViewInit {
     return undefined;
   }
 }
-

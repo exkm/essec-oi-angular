@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,10 +25,10 @@
  */
 
 import { Component, EventEmitter, Input, OnChanges, OnDestroy, Output } from '@angular/core';
-import { UntypedFormArray, UntypedFormControl } from '@angular/forms';
+import { FormArray, FormGroup, UntypedFormControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
 
-import { ParmOpt } from 'imx-api-att';
+import { ParmOpt } from '@imx-modules/imx-api-att';
 import { ClassloggerService } from 'qbm';
 import { FilterChangedArgument } from './filter-changed-argument.interface';
 import { FilterElementModel } from './filter-element-model';
@@ -40,7 +40,8 @@ import { FilterElementModel } from './filter-element-model';
 })
 export class EditOriginComponent implements OnChanges, OnDestroy {
   public candidates: ParmOpt[];
-  public readonly control = new UntypedFormArray([]);
+  public readonly control = new FormArray<UntypedFormControl>([]);
+  public form: FormGroup<{ candidates: FormArray<UntypedFormControl> }> = new FormGroup({ candidates: this.control });
 
   @Input() public filterElementModel: FilterElementModel;
   @Input() public identifier: string;
@@ -57,7 +58,7 @@ export class EditOriginComponent implements OnChanges, OnDestroy {
     if (this.filterElementModel == null) {
       return;
     }
-    this.candidates = this.filterElementModel.getParameterData(this.filterElementModel?.attestationSubType).Options;
+    this.candidates = this.filterElementModel.getParameterData(this.filterElementModel?.attestationSubType).Options || [];
 
     this.selectedParameter = this.splitStringAndRemoveQuotes(this.filterElementModel?.parameterValue, ',');
 
@@ -71,7 +72,7 @@ export class EditOriginComponent implements OnChanges, OnDestroy {
       this.valueChanged.emit({
         ParameterValue: this.buildNewParameterValue(),
         displays: this.buildDisplay(),
-      })
+      }),
     );
   }
 
@@ -83,7 +84,7 @@ export class EditOriginComponent implements OnChanges, OnDestroy {
 
   private buildNewParameterValue(): string {
     const elements = this.control.value;
-    const returnValue = [];
+    const returnValue: string[] = [];
     elements.forEach((element: any, index: number) => {
       if (element) {
         returnValue.push(`'${this.candidates[index].Uid}'`);
@@ -96,7 +97,7 @@ export class EditOriginComponent implements OnChanges, OnDestroy {
 
   private buildDisplay(): string[] {
     const elements = this.control.value;
-    const returnValue = [];
+    const returnValue: string[] = [];
     elements.forEach((element: any, index: number) => {
       if (element) {
         returnValue.push(`'${this.candidates[index].Display}'`);
@@ -107,7 +108,7 @@ export class EditOriginComponent implements OnChanges, OnDestroy {
   }
 
   private isSelected(option: ParmOpt): boolean {
-    return this.selectedParameter.includes(option.Uid);
+    return this.selectedParameter.includes(option.Uid || '');
   }
 
   private splitStringAndRemoveQuotes(listString: string, separator: string): string[] {

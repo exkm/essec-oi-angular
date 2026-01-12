@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,35 +25,24 @@
  */
 
 import { ErrorHandler, Injectable } from '@angular/core';
-import { OverlayRef } from '@angular/cdk/overlay';
 import { EuiLoadingService } from '@elemental-ui/core';
 
-import {
-  ApiRequestOptions,
-  CollectionLoadParameters,
-  EntityCollectionData,
-  EntitySchema,
-  ExtendedTypedEntityCollection,
-} from 'imx-qbm-dbts';
-import { PortalPersonAll, PortalPickcategory, PortalPickcategoryItems } from 'imx-api-qer';
+import { PortalPersonAll, PortalPickcategory, PortalPickcategoryItems } from '@imx-modules/imx-api-qer';
+import { CollectionLoadParameters, EntityCollectionData, EntitySchema, ExtendedTypedEntityCollection } from '@imx-modules/imx-qbm-dbts';
 
-import { QerApiService } from 'qer';
 import { ClassloggerService, SnackBarService } from 'qbm';
+import { QerApiService } from 'qer';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PickCategoryService {
-  public abortController = new AbortController();
-
-  private busyIndicator: OverlayRef;
-
   constructor(
     private readonly qerClient: QerApiService,
     private readonly busyService: EuiLoadingService,
     private readonly snackbar: SnackBarService,
     private readonly logger: ClassloggerService,
-    private readonly errorHandler: ErrorHandler
+    private readonly errorHandler: ErrorHandler,
   ) {}
 
   public get pickcategorySchema(): EntitySchema {
@@ -66,9 +55,9 @@ export class PickCategoryService {
 
   public async getPickCategories(
     navigationState: CollectionLoadParameters,
-    requestOpts?: ApiRequestOptions
+    signal?: AbortSignal,
   ): Promise<ExtendedTypedEntityCollection<PortalPickcategory, unknown>> {
-    return this.qerClient.typedClient.PortalPickcategory.Get(navigationState, requestOpts);
+    return this.qerClient.typedClient.PortalPickcategory.Get(navigationState, { signal });
   }
 
   /**
@@ -92,7 +81,7 @@ export class PickCategoryService {
             key: '#LDS#{0} samples have been successfully deleted.',
             parameters: [deletedObjects],
           },
-          '#LDS#Close'
+          '#LDS#Close',
         );
       }
     } finally {
@@ -108,21 +97,20 @@ export class PickCategoryService {
   public async getPickCategoryItems(
     uidQERPickCategory: string,
     navigationState: CollectionLoadParameters,
-    requestOpts?: ApiRequestOptions
   ): Promise<ExtendedTypedEntityCollection<PortalPickcategoryItems, unknown>> {
-    return this.qerClient.typedClient.PortalPickcategoryItems.Get(uidQERPickCategory, navigationState, requestOpts);
+    return this.qerClient.typedClient.PortalPickcategoryItems.Get(uidQERPickCategory, navigationState);
   }
 
   public async deletePickCategoryItems(
     uidPickCategory: string,
-    pickCategoriesItems: PortalPickcategoryItems[]
+    pickCategoriesItems: PortalPickcategoryItems[],
   ): Promise<EntityCollectionData[]> {
     return this.handlePromiseLoader(
       Promise.all(
         pickCategoriesItems.map((pickedItem) =>
-          this.qerClient.client.portal_pickcategory_items_delete(uidPickCategory, pickedItem.GetEntity().GetKeys().join(','))
-        )
-      )
+          this.qerClient.client.portal_pickcategory_items_delete(uidPickCategory, pickedItem.GetEntity().GetKeys().join(',')),
+        ),
+      ),
     );
   }
 
@@ -154,7 +142,7 @@ export class PickCategoryService {
             key: '#LDS#{0} identities have been successfully removed.',
             parameters: [deletedObjects],
           },
-          '#LDS#Close'
+          '#LDS#Close',
         );
       }
     } finally {
@@ -172,8 +160,8 @@ export class PickCategoryService {
             pickedItem.UID_QERPickCategory.value = uidPickCategory;
             pickedItem.ObjectKeyItem.value = selectedItem.XObjectKey.value;
             await pickedItem.GetEntity().Commit(true);
-          })
-        )
+          }),
+        ),
       )
     ).length;
     if (newAssignedObjects > 0 && showResultInSnackbar) {
@@ -182,25 +170,20 @@ export class PickCategoryService {
           key: '#LDS#{0} identities have been successfully assigned.',
           parameters: [newAssignedObjects],
         },
-        '#LDS#Close'
+        '#LDS#Close',
       );
     }
     return newAssignedObjects;
   }
 
   public handleOpenLoader(): void {
-    if (!this.busyIndicator) {
-      setTimeout(() => (this.busyIndicator = this.busyService.show()));
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
     }
   }
 
   public handleCloseLoader(): void {
-    if (this.busyIndicator) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
-    }
+    this.busyService.hide();
   }
 
   public async saveNewPickCategoryAndItems(pickCategory: PortalPickcategory, pickedItems: PortalPersonAll[]): Promise<void> {
@@ -221,20 +204,17 @@ export class PickCategoryService {
         key: '#LDS#The sample has been successfully created.',
         parameters: [pickCategory.GetEntity().GetDisplay()],
       },
-      '#LDS#Close'
+      '#LDS#Close',
     );
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 
   private async bulkDeletePickCategories(pickCategories: PortalPickcategory[]): Promise<EntityCollectionData[]> {
     return this.handlePromiseLoader(
       Promise.all(
-        pickCategories.map((pickCategory) => this.qerClient.client.portal_pickcategory_delete(pickCategory.GetEntity().GetKeys().join(',')))
-      )
+        pickCategories.map((pickCategory) =>
+          this.qerClient.client.portal_pickcategory_delete(pickCategory.GetEntity().GetKeys().join(',')),
+        ),
+      ),
     );
   }
 

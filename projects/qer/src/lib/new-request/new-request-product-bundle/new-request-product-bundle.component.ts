@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,6 +25,7 @@
  */
 
 import { Component } from '@angular/core';
+import { HELP_CONTEXTUAL } from 'qbm';
 import { NewRequestOrchestrationService } from '../new-request-orchestration.service';
 import { SelectedProductSource } from '../new-request-selected-products/selected-product-item.interface';
 
@@ -34,6 +35,7 @@ import { SelectedProductSource } from '../new-request-selected-products/selected
   styleUrls: ['./new-request-product-bundle.component.scss'],
 })
 export class NewRequestProductBundleComponent {
+  public contextId = HELP_CONTEXTUAL.NewRequestProductBundle;
   constructor(public readonly orchestration: NewRequestOrchestrationService) {
     this.orchestration.selectedView = SelectedProductSource.ProductBundles;
   }

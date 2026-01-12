@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,37 +25,37 @@
  */
 
 import { Injectable } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
-import { UserConfig } from 'imx-api-qer';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
+import { UserConfig } from '@imx-modules/imx-api-qer';
 import { AppConfigService, RouteGuardService } from 'qbm';
 import { UserModelService } from './user/user-model.service';
 
 @Injectable({
   providedIn: 'root',
 })
-export class RequestsFeatureGuardService implements CanActivate {
+export class RequestsFeatureGuardService {
   constructor(
-    private readonly appConfig: AppConfigService,
-    private readonly routeGuardService: RouteGuardService,
+    private userModelService: UserModelService,
     private readonly router: Router,
-    private readonly userService: UserModelService
+    private readonly routeGuardService: RouteGuardService,
+    private readonly appConfig: AppConfigService,
   ) {}
 
-  public async getUserConfig(): Promise<UserConfig> {
-    return this.userService.getUserConfig();
+  public getUserConfig(): Promise<UserConfig> {
+    return this.userModelService.getUserConfig();
   }
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
       const userConfig = await this.getUserConfig();
+
       const featureEnabled = userConfig?.IsITShopEnabled;
       if (!featureEnabled) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start]);
+        this.router.navigate([this.appConfig.Config.routeConfig?.start]);
       }
       return featureEnabled;
     }
-
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
-    return false; 
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
+    return false;
   }
 }

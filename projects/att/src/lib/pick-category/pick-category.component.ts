@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,24 +24,23 @@
  *
  */
 
-import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
-import { PortalPickcategory } from 'imx-api-qer';
-import { CollectionLoadParameters, DisplayColumns, TypedEntity, ValType } from 'imx-qbm-dbts';
+import { PortalPickcategory } from '@imx-modules/imx-api-qer';
+import { CollectionLoadParameters, EntitySchema, TypedEntityCollectionData } from '@imx-modules/imx-qbm-dbts';
 
 import {
+  calculateSidesheetWidth,
   ClassloggerService,
-  DataSourceToolbarSettings,
-  UserMessageService,
-  DataTableComponent,
-  DataSourceWrapper,
   ConfirmationService,
+  DataViewInitParameters,
+  DataViewSource,
+  HELP_CONTEXTUAL,
   HelpContextualComponent,
   HelpContextualService,
-  HELP_CONTEXTUAL,
-  BusyService,
+  UserMessageService,
 } from 'qbm';
 import { PickCategoryCreateComponent } from './pick-category-create/pick-category-create.component';
 import { PickCategorySidesheetComponent } from './pick-category-sidesheet/pick-category-sidesheet.component';
@@ -51,14 +50,11 @@ import { PickCategoryService } from './pick-category.service';
   selector: 'imx-pick-category',
   templateUrl: './pick-category.component.html',
   styleUrls: ['./pick-category.component.scss'],
+  providers: [DataViewSource],
 })
-export class PickCategoryComponent implements OnInit, OnDestroy {
-  public readonly dstWrapper: DataSourceWrapper<PortalPickcategory>;
-  public dstSettings: DataSourceToolbarSettings;
+export class PickCategoryComponent implements OnInit {
   public selectedPickCategoryItems: PortalPickcategory[] = [];
-  public busyService = new BusyService();
-
-  @ViewChild(DataTableComponent) private table: DataTableComponent<TypedEntity>;
+  public entitySchema: EntitySchema;
 
   constructor(
     private readonly pickCategoryService: PickCategoryService,
@@ -67,34 +63,19 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
     private readonly translate: TranslateService,
     private readonly messageService: UserMessageService,
     private readonly logger: ClassloggerService,
-    private readonly helpContextualService: HelpContextualService
+    private readonly helpContextualService: HelpContextualService,
+    public dataSource: DataViewSource<PortalPickcategory>,
   ) {
-    const entitySchema = this.pickCategoryService.pickcategorySchema;
-
-    this.dstWrapper = new DataSourceWrapper(
-      (state, requestOpts, isInitial) =>
-        isInitial ? Promise.resolve({ totalCount: 0, Data: [] }) : this.pickCategoryService.getPickCategories(state, requestOpts),
-      [entitySchema.Columns[DisplayColumns.DISPLAY_PROPERTYNAME], entitySchema.Columns.IsManual],
-      entitySchema
-    );
+    this.entitySchema = this.pickCategoryService.pickcategorySchema;
   }
 
   public async ngOnInit(): Promise<void> {
-    await this.getData(undefined);
-  }
-
-  public ngOnDestroy(): void {
-    this.table?.clearSelection();
+    await this.getData();
   }
 
   public onSelectionChanged(items: PortalPickcategory[]): void {
     this.logger.trace(this, 'selection changed', items);
     this.selectedPickCategoryItems = items;
-  }
-
-  public async onSearch(keywords: string): Promise<void> {
-    this.pickCategoryService.abortCall();
-    return this.getData({ search: keywords });
   }
 
   public selectedItemsCanBeDeleted(): boolean {
@@ -105,19 +86,18 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
     );
   }
 
-  public async getData(newState?: CollectionLoadParameters): Promise<void> {
-    const isBusy = this.busyService.beginBusy();
-    try {
-      const dstSettings = await this.dstWrapper.getDstSettings(
-        newState,
-        { signal: this.pickCategoryService.abortController.signal }
-      );
-      if (dstSettings) {
-        this.dstSettings = dstSettings;
-      }
-    } finally {
-      isBusy.endBusy();
-    }
+  public async getData(): Promise<void> {
+    const dataViewInitParameters: DataViewInitParameters<PortalPickcategory> = {
+      execute: (params: CollectionLoadParameters, signal: AbortSignal): Promise<TypedEntityCollectionData<PortalPickcategory>> =>
+        this.pickCategoryService.getPickCategories(params, signal),
+      schema: this.entitySchema,
+      columnsToDisplay: [this.entitySchema.Columns.DisplayName, this.entitySchema.Columns.IsManual],
+      highlightEntity: (entity: PortalPickcategory) => {
+        this.viewDetails(entity);
+      },
+      selectionChange: (selection: Array<PortalPickcategory>) => this.onSelectionChanged(selection),
+    };
+    this.dataSource.init(dataViewInitParameters);
   }
 
   public async viewDetails(pickCategory: PortalPickcategory): Promise<void> {
@@ -129,7 +109,7 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
           subTitle: pickCategory.GetEntity().GetDisplay(),
           panelClass: 'imx-sidesheet',
           padding: '0',
-          width: '600px',
+          width: calculateSidesheetWidth(),
           testId: 'pickCategory-details-sidesheet',
           data: {
             pickCategory,
@@ -140,7 +120,7 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
         .toPromise();
 
       if (result) {
-        this.getData();
+        this.dataSource.updateState();
       }
     } else {
       this.messageService.subject.next({
@@ -152,13 +132,13 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
   public async delete(): Promise<void> {
     if (
       await this.confirmationService.confirm({
-        Title: '#LDS#Heading Delete Sample',
-        Message: '#LDS#Are you sure you want to delete the sample?',
+        Title: '#LDS#Heading Delete Samples',
+        Message: '#LDS#Are you sure you want to delete the selected samples?',
       })
     ) {
       if ((await this.pickCategoryService.deletePickCategories(this.selectedPickCategoryItems)) > 0) {
-        await this.getData();
-        this.table?.clearSelection();
+        this.dataSource.selection.clear();
+        this.dataSource.updateState();
       }
     }
   }
@@ -174,7 +154,7 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
           title: await this.translate.get('#LDS#Heading Create Sample').toPromise(),
           panelClass: 'imx-sidesheet',
           padding: '0',
-          width: '700px',
+          width: calculateSidesheetWidth(700, 0.4),
           disableClose: true,
           testId: 'pickCategory-create-sidesheet',
           data: {
@@ -187,7 +167,7 @@ export class PickCategoryComponent implements OnInit, OnDestroy {
 
       if (result?.create) {
         await this.pickCategoryService.saveNewPickCategoryAndItems(result.pickCategory, result.pickedItems);
-        this.getData();
+        this.dataSource.updateState();
       }
     } else {
       this.messageService.subject.next({

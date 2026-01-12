@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,19 +25,31 @@
  */
 
 import {
-  Component,
-  Input,
-  Output,
-  EventEmitter,
   AfterViewInit,
+  Component,
+  EventEmitter,
+  Input,
   OnChanges,
-  SimpleChanges,
-  ViewChild,
   OnDestroy,
   OnInit,
+  Output,
+  SimpleChanges,
+  ViewChild,
 } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 
+import { PortalShopCategories, PortalShopServiceitems } from '@imx-modules/imx-api-qer';
+import {
+  CollectionLoadParameters,
+  DataModel,
+  DisplayColumns,
+  EntitySchema,
+  IClientProperty,
+  IWriteValue,
+  MultiValue,
+  TypedEntity,
+  ValType,
+} from '@imx-modules/imx-qbm-dbts';
 import {
   buildAdditionalElementsString,
   BusyService,
@@ -49,22 +61,11 @@ import {
   MessageDialogComponent,
   SettingsService,
 } from 'qbm';
-import {
-  CollectionLoadParameters,
-  DisplayColumns,
-  IClientProperty,
-  IWriteValue,
-  ValType,
-  MultiValue,
-  EntitySchema,
-  DataModel,
-} from 'imx-qbm-dbts';
-import { PortalShopCategories, PortalShopServiceitems } from 'imx-api-qer';
 
-import { ServiceItemsService } from '../service-items.service';
-import { ServiceItemInfoComponent } from '../service-item-info/service-item-info.component';
-import { ImageService } from '../../itshop/image.service';
 import { TranslateService } from '@ngx-translate/core';
+import { ImageService } from '../../itshop/image.service';
+import { ServiceItemInfoComponent } from '../service-item-info/service-item-info.component';
+import { ServiceItemsService } from '../service-items.service';
 
 @Component({
   selector: 'imx-serviceitem-list',
@@ -74,7 +75,7 @@ import { TranslateService } from '@ngx-translate/core';
 export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDestroy, OnInit {
   @ViewChild('dst') public dstComponent: DataSourceToolbarComponent;
 
-  @Input() public selectedServiceCategory: PortalShopCategories;
+  @Input() public selectedServiceCategory: PortalShopCategories | null;
   @Input() public keywords: string;
   @Input() public recipients: IWriteValue<string>;
   @Input() public referenceUserUid: string;
@@ -83,12 +84,12 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
   @Input() public itemActions: DataTileMenuItem[];
   @Input() public patternItemsMode: boolean = false;
 
-  @Output() public selectionChanged = new EventEmitter<PortalShopServiceitems[]>();
+  @Output() public selectionChanged = new EventEmitter<TypedEntity[]>();
   @Output() public handleAction = new EventEmitter<{ item: PortalShopServiceitems; name: string }>();
-  @Output() public categoryRemoved = new EventEmitter<PortalShopCategories>();
+  @Output() public categoryRemoved = new EventEmitter<PortalShopCategories | null>();
   @Output() public readonly openCategoryTree = new EventEmitter<void>();
 
-  public dstSettings: DataSourceToolbarSettings;
+  public dstSettings: DataSourceToolbarSettings | undefined;
   public readonly entitySchema: EntitySchema;
   public DisplayColumns = DisplayColumns;
   public displayedColumns: ClientPropertyForTableColumns[];
@@ -122,7 +123,7 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
     private readonly dialog: MatDialog,
     private readonly image: ImageService,
     private readonly translate: TranslateService,
-    settingsService: SettingsService
+    settingsService: SettingsService,
   ) {
     this.navigationState = { PageSize: settingsService.DefaultPageSize, StartIndex: 0 };
     this.entitySchema = serviceItemsProvider.PortalShopServiceItemsSchema;
@@ -169,7 +170,6 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
   }
 
   public async onSearch(keywords: string): Promise<void> {
-    this.serviceItemsProvider.abortCall();
     const navigationState = {
       PageSize: this.navigationState.PageSize,
       StartIndex: 0,
@@ -179,7 +179,7 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
     return this.getData(navigationState);
   }
 
-  public onSelectionChanged(items: PortalShopServiceitems[]): void {
+  public onSelectionChanged(items: TypedEntity[]): void {
     this.selectionChanged.emit(items);
   }
 
@@ -214,7 +214,7 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
           dataModel: this.dataModel,
         };
 
-        this.peerGroupSize = data.extendedData?.PeerGroupSize;
+        this.peerGroupSize = data.extendedData?.PeerGroupSize ?? 0;
 
         if (this.peerGroupSize === 0) {
           this.noDataText = '#LDS#Heading Peer Group Is Empty';
@@ -229,6 +229,8 @@ export class ServiceitemListComponent implements AfterViewInit, OnChanges, OnDes
         } else {
           this.noDataText = '#LDS#No data';
         }
+      } else {
+        this.dstSettings = undefined;
       }
     } finally {
       isBusy.endBusy();

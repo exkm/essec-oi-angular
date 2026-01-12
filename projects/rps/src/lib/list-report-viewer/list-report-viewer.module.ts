@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,17 +24,15 @@
  *
  */
 
-import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ListReportViewerComponent } from './list-report-viewer.component';
-import { DataSourceToolbarModule, DataTableModule } from 'qbm';
+import { NgModule } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
-
-
+import { DataViewModule } from 'qbm';
+import { ListReportViewerComponent } from './list-report-viewer.component';
 
 @NgModule({
   declarations: [ListReportViewerComponent],
-  imports: [CommonModule,MatCardModule, DataSourceToolbarModule,DataTableModule],
+  imports: [CommonModule, MatCardModule, DataViewModule],
   exports: [ListReportViewerComponent],
 })
 export class ListReportViewerModule {}

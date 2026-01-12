@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,7 +25,7 @@
  */
 
 import { Injectable, OnDestroy } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { AppConfigService, RouteGuardService } from 'qbm';
@@ -34,25 +34,25 @@ import { QerPermissionsService } from '../admin/qer-permissions.service';
 @Injectable({
   providedIn: 'root',
 })
-export class StatisticsGuardService implements CanActivate, OnDestroy {
+export class StatisticsGuardService implements OnDestroy {
   private onSessionResponse: Subscription;
 
   constructor(
     private readonly qerPermissionService: QerPermissionsService,
     private readonly appConfig: AppConfigService,
     private readonly router: Router,
-    private readonly routeGuardService: RouteGuardService
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
       const userIsStatistics = await this.qerPermissionService.isStatistics();
       if (!userIsStatistics) {
-        this.router.navigate([this.appConfig.Config.routeConfig.start], { queryParams: {} });
+        this.router.navigate([this.appConfig.Config.routeConfig?.start]);
       }
       return userIsStatistics;
     }
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+    this.router.navigate([this.appConfig.Config.routeConfig?.login]);
     return false;
   }
 

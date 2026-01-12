@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,12 +24,11 @@
  *
  */
 
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { DomSanitizer, SafeStyle } from '@angular/platform-browser';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 
-import { NotificationsService } from './notifications.service';
 import { AppConfigService } from 'qbm';
 import { IssueItem } from '../service-issues/service-issues.models';
+import { NotificationsService } from './notifications.service';
 
 @Component({
   selector: 'imx-notifications',
@@ -41,7 +40,10 @@ export class NotificationsComponent implements OnInit, OnDestroy {
     return this.notifications.items;
   }
 
-  constructor(public notifications: NotificationsService, private appConfigService: AppConfigService) {}
+  constructor(
+    public notifications: NotificationsService,
+    private appConfigService: AppConfigService,
+  ) {}
 
   public ngOnInit(): void {
     this.notifications.subscribe(this.appConfigService.Config.NotificationUpdateInterval);

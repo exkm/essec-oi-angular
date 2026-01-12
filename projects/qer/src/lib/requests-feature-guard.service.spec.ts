@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,22 +27,17 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { AppConfigService, RouteGuardService } from 'qbm';
-import { QerApiService } from './qer-api-client.service';
 import { RequestsFeatureGuardService } from './requests-feature-guard.service';
-import { StartComponent } from './wport/start/start.component';
 import { UserModelService } from './user/user-model.service';
+import { StartComponent } from './wport/start/start.component';
 
 describe('RequestsFeatureGuardService', () => {
   let service: RequestsFeatureGuardService;
 
-  const userServiceStub = {
-    getUserConfig: jasmine.createSpy('getUserConfig').and.returnValue(Promise.resolve([{}])),
-  };
-
+  const userModelServiceStub = {};
   const routeGuardServiceStub = {
-    canActivate: jasmine.createSpy('canActivate').and.returnValue(Promise.resolve(true))
+    canActivate: jasmine.createSpy('canActivate').and.returnValue(Promise.resolve(true)),
   };
-
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -50,11 +45,11 @@ describe('RequestsFeatureGuardService', () => {
       providers: [
         {
           provide: UserModelService,
-          useValue: userServiceStub,
+          useValue: userModelServiceStub,
         },
         {
           provide: RouteGuardService,
-          useValue: routeGuardServiceStub
+          useValue: routeGuardServiceStub,
         },
         {
           provide: AppConfigService,
@@ -63,11 +58,11 @@ describe('RequestsFeatureGuardService', () => {
               Title: '',
               routeConfig: {
                 start: 'dashboard',
-                login: ''
-              }
-            }
-          }
-        }
+                login: '',
+              },
+            },
+          },
+        },
       ],
     });
     service = TestBed.inject(RequestsFeatureGuardService);

@@ -1,6 +1,6 @@
 <div class="imx-content">
-  <h2 class="mat-headline" translate>#LDS#Heading Disabled Azure Active Directory Service Plans</h2>
-  <mat-card class="imx-content-card">
+  <h2 class="mat-headline-5" translate>#LDS#Heading Disabled Azure Active Directory Service Plans</h2>
+  <mat-card class="imx-card">
     <imx-data-source-toolbar
       #dst
       [settings]="dstSettings"
@@ -13,9 +13,16 @@
     >
     </imx-data-source-toolbar>
 
-    <imx-data-table #dataTable [dst]="dst" detailViewVisible="false" [selectable]="false" mode="manual" data-imx-identifier="aad-group-disabled-plans-tabledata-table">
-      <imx-data-table-column [entityColumn]="entitySchemaAadGroupDeniedPlan?.Columns.UID_AADDeniedServicePlan"> </imx-data-table-column>
-      <imx-data-table-column [entityColumn]="entitySchemaAadGroupDeniedPlan?.Columns.XOrigin"> </imx-data-table-column>
+    <imx-data-table
+      #dataTable
+      [dst]="dst"
+      [detailViewVisible]="false"
+      [selectable]="false"
+      mode="manual"
+      data-imx-identifier="aad-group-disabled-plans-tabledata-table"
+    >
+      <imx-data-table-column [entityColumn]="entitySchemaAadGroupDeniedPlan?.Columns?.UID_AADDeniedServicePlan"> </imx-data-table-column>
+      <imx-data-table-column [entityColumn]="entitySchemaAadGroupDeniedPlan?.Columns?.XOrigin"> </imx-data-table-column>
     </imx-data-table>
 
     <imx-data-source-paginator data-imx-identifier="aad-group-disabled-plans-paginator" [dst]="dst"></imx-data-source-paginator>

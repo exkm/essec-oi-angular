@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -29,8 +29,7 @@ import { Component } from '@angular/core';
 @Component({
   selector: 'imx-services-inactive',
   templateUrl: './services-inactive.component.html',
-  styles: []
+  styleUrls: ['./service-availability.component.scss'],
+  standalone: false,
 })
-export class ServicesInactiveComponent {
-
-}
+export class ServicesInactiveComponent {}

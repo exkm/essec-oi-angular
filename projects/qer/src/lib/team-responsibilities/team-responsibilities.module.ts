@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,17 +26,25 @@
 
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatRadioModule } from '@angular/material/radio';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { RouterModule, Routes } from '@angular/router';
 import { EuiCoreModule, EuiMaterialModule } from '@elemental-ui/core';
+import { ProjectConfig } from '@imx-modules/imx-api-qbm';
 import { TranslateModule } from '@ngx-translate/core';
 import {
   ClassloggerService,
   DataSourceToolbarModule,
   DataTableModule,
+  DataViewModule,
+  DateModule,
   ExtService,
   HELP_CONTEXTUAL,
   HelpContextualModule,
-  MenuItem,
+  LdsReplaceModule,
   MenuService,
   RouteGuardService,
 } from 'qbm';
@@ -45,7 +53,10 @@ import { ManagerGuardService } from '../guards/manager-guard.service';
 import { TilesModule } from '../tiles/tiles.module';
 import { TeamResponsibilitiesComponent } from './team-responsibilities.component';
 import { TeamResponsibilitiesService } from './team-responsibilities.service';
+import { TeamResponsibilityAssignSidesheetComponent } from './team-responsibility-assign-sidesheet/team-responsibility-assign-sidesheet.component';
+import { TeamResponsibilityDialogComponent } from './team-responsibility-dialog/team-responsibility-dialog.component';
 import { TeamResponsibilitySidesheetComponent } from './team-responsibility-sidesheet/team-responsibility-sidesheet.component';
+import { TeamResponsibilityStatusDialogComponent } from './team-responsibility-status-dialog/team-responsibility-status-dialog.component';
 import { TeamResponsibilityTileComponent } from './team-responsibility-tile/team-responsibility-tile.component';
 
 const routes: Routes = [
@@ -61,7 +72,14 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  declarations: [TeamResponsibilitiesComponent, TeamResponsibilitySidesheetComponent, TeamResponsibilityTileComponent],
+  declarations: [
+    TeamResponsibilitiesComponent,
+    TeamResponsibilitySidesheetComponent,
+    TeamResponsibilityTileComponent,
+    TeamResponsibilityDialogComponent,
+    TeamResponsibilityAssignSidesheetComponent,
+    TeamResponsibilityStatusDialogComponent,
+  ],
   imports: [
     CommonModule,
     EuiCoreModule,
@@ -72,20 +90,31 @@ const routes: Routes = [
     TranslateModule,
     TilesModule,
     HelpContextualModule,
+    DataViewModule,
+    LdsReplaceModule,
+    MatSlideToggleModule,
+    MatTooltipModule,
+    FormsModule,
+    MatRadioModule,
+    MatCheckboxModule,
+    DateModule,
   ],
   providers: [TeamResponsibilitiesService],
 })
 export class TeamResponsibilitiesModule {
-  constructor(private readonly menuService: MenuService, private readonly extService: ExtService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    private readonly extService: ExtService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶️ TeamResponsibilitiesModule loaded');
     this.setupMenu();
     this.extService.register('Dashboard-SmallTiles', { instance: TeamResponsibilityTileComponent });
   }
 
   private async setupMenu(): Promise<void> {
-    this.menuService.addMenuFactories((preProps: string[], groups: string[]) => {
-      const items: MenuItem[] = [];
-      if (isPersonManager(groups)) {
+    this.menuService.addMenuFactories((preProps: string[], features: string[], projectConfig?: ProjectConfig, groups?: string[]) => {
+      if (isPersonManager(features)) {
         return {
           id: 'ROOT_Responsibilities',
           title: '#LDS#Responsibilities',

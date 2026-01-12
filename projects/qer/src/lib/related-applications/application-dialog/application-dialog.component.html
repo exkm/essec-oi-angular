@@ -1,9 +1,9 @@
 <div mat-dialog-content>
-  <!-- Safely set src from ts -->
+  <!-- Src set safely from domsanitizer in ts -->
   <iframe #iFrame width="100%" height="100%" frameBorder="0"></iframe>
 </div>
-<div mat-dialog-actions align="end">
-    <button  mat-button mat-dialog-close data-imx-identifier="mat-dialog-button-close">
-        {{ '#LDS#Close' | translate }}
-    </button>
+<div mat-dialog-actions>
+  <button mat-button mat-dialog-close data-imx-identifier="mat-dialog-button-close">
+    {{ '#LDS#Close' | translate }}
+  </button>
 </div>

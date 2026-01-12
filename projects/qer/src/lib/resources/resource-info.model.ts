@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { EntitySchema, DataModel, FilterData, CollectionLoadParameters } from 'imx-qbm-dbts';
+import { DataModel, EntitySchema, FilterData } from '@imx-modules/imx-qbm-dbts';
 import { DataSourceToolbarExportMethod } from 'qbm';
 
 export interface ResourceDataModel {
@@ -33,7 +33,7 @@ export interface ResourceDataModel {
 
 export interface ResourceInfo {
   table: string;
-  caption?:string;
+  caption?: string;
   admin?: ResourceInfoApiWrapper;
   resp?: ResourceInfoApiWrapper;
   accProduct?: any;
@@ -45,5 +45,5 @@ export interface ResourceInfoApiWrapper {
   schema?: EntitySchema;
   dataModel?: any;
   interactive?: any;
-  exportMethod?: (navigationState: CollectionLoadParameters) => DataSourceToolbarExportMethod;
+  exportMethod?: () => DataSourceToolbarExportMethod;
 }

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,11 +26,14 @@
 
 import { Component } from '@angular/core';
 import { UntypedFormControl } from '@angular/forms';
+import { MatSliderDragEvent } from '@angular/material/slider';
+import { ClassloggerService } from '../../classlogger/classlogger.service';
+import { ImxTranslationProviderService } from '../../translation/imx-translation-provider.service';
 import { EditorBase } from '../editor-base';
 
 /**
  * Provides a {@link CdrEditor | CDR editor} for editing / viewing risk index columns.
- * 
+ *
  * To change the value, it uses an Angular Material slider, that ranges between 0 and 1.
  * When set to read-only, it uses a {@link ViewPropertyComponent | view property component} to display the content.
  */
@@ -43,19 +46,28 @@ export class EditRiskIndexComponent extends EditorBase<number> {
   /**
    * The form control associated with the editor.
    */
-  public readonly control = new UntypedFormControl(undefined, { updateOn: 'blur' });
-  
-  /**
-   * @ignore Only used in template.
-   */
-  public sliderFocused = false;
-
+  public readonly control = new UntypedFormControl(undefined, { updateOn: 'submit' });
+  private currentCulture: string;
   /**
    * Converts a number value to a string in the current language.
    * @param value The number value, that should be formatted.
    * @returns A local representation of the number value.
    */
-  public formatLabel(value: number): string {
-    return value.toLocaleString();
+  public formatLabel = (value: number) => value.toLocaleString();
+
+  constructor(
+    public readonly translationProviderService: ImxTranslationProviderService,
+    protected readonly logger: ClassloggerService,
+  ) {
+    super(logger);
+    this.translationProviderService.GetCultures().then(() => {
+      this.currentCulture = this.translationProviderService.CultureFormat;
+      this.formatLabel = (value: number) => value.toLocaleString(this.currentCulture);
+    });
+  }
+
+  onDragEnd($event: MatSliderDragEvent): void {
+    this.control.setValue($event.value);
+    this.control.markAsDirty();
   }
 }

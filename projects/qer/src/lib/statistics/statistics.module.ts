@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -35,6 +35,7 @@ import {
   ClassloggerService,
   DataSourceToolbarModule,
   DataTableModule,
+  DataViewModule,
   DateModule,
   ExtModule,
   HELP_CONTEXTUAL,
@@ -44,8 +45,7 @@ import {
   MenuItem,
   MenuService,
   RouteGuardService,
-  SidenavTreeModule,
-  TempBillboardModule,
+  SidenavTreeComponent,
 } from 'qbm';
 
 import { FormsModule } from '@angular/forms';
@@ -57,6 +57,7 @@ import { StatisticsGuardService } from '../guards/statistics-guard.service';
 import { ChartTableComponent } from './charts/chart-table/chart-table.component';
 import { ChartTileComponent } from './charts/chart-tile/chart-tile.component';
 import { PointStatVisualComponent } from './charts/chart-tile/point-stat-visual/point-stat-visual.component';
+import { TableStatVisualComponent } from './charts/chart-tile/table-stat-visual/table-stat-visual.component';
 import { ChartsSidesheetComponent } from './charts/charts-sidesheet/charts-sidesheet.component';
 import { BlockDetailSidesheetComponent } from './heatmaps/block-detail-sidesheet/block-detail-sidesheet.component';
 import { DiscreteLegendComponent } from './heatmaps/discrete-legend/discrete-legend.component';
@@ -70,7 +71,6 @@ import { HeatmapVisualComponent } from './statistics-home-page/statistics-cards-
 import { StatisticsCardsVisualsComponent } from './statistics-home-page/statistics-cards-visuals/statistics-cards-visuals.component';
 import { StatisticsCardsComponent } from './statistics-home-page/statistics-cards/statistics-cards.component';
 import { StatisticsHomePageComponent } from './statistics-home-page/statistics-home-page.component';
-import { StatisticsOrderingSidesheetDialogComponent } from './statistics-home-page/statistics-ordering-sidesheet/statistics-ordering-sidesheet-dialog/statistics-ordering-sidesheet-dialog.component';
 import { StatisticsOrderingSidesheetComponent } from './statistics-home-page/statistics-ordering-sidesheet/statistics-ordering-sidesheet.component';
 import { StatisticsTreeComponent } from './statistics-home-page/statistics-tree/statistics-tree.component';
 
@@ -101,12 +101,12 @@ const routes: Routes = [
     PointStatVisualComponent,
     FavoritesTabComponent,
     StatisticsOrderingSidesheetComponent,
-    StatisticsOrderingSidesheetDialogComponent,
     ChartsSidesheetComponent,
     ChartTableComponent,
     StatisticsForObjectsComponent,
     ChartTileComponent,
     HeatmapTileComponent,
+    TableStatVisualComponent,
   ],
   imports: [
     CommonModule,
@@ -116,9 +116,10 @@ const routes: Routes = [
     TranslateModule,
     DataSourceToolbarModule,
     DataTableModule,
+    DataViewModule,
     InfoModalDialogModule,
     MatExpansionModule,
-    SidenavTreeModule,
+    SidenavTreeComponent,
     DragDropModule,
     ScrollingModule,
     LdsReplaceModule,
@@ -127,13 +128,15 @@ const routes: Routes = [
     MatCheckboxModule,
     RouterModule.forChild(routes),
     HelpContextualModule,
-    TempBillboardModule,
     ExtModule,
   ],
-  exports: [StatisticsForObjectsComponent],
+  exports: [StatisticsForObjectsComponent, ChartTileComponent],
 })
 export class StatisticsModule {
-  constructor(private readonly menuService: MenuService, private readonly logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    private readonly logger: ClassloggerService,
+  ) {
     this.logger.info(this, '▶️ Statistics Module loaded');
     this.setupMenu();
   }
@@ -150,6 +153,8 @@ export class StatisticsModule {
         };
         return menu;
       }
+
+      return;
     });
   }
 }

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,13 +25,13 @@
  */
 
 import { Component, Inject, OnInit } from '@angular/core';
-import { UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
-import { EuiSidesheetRef, EUI_SIDESHEET_DATA } from '@elemental-ui/core';
-import { EntitySchema } from 'imx-qbm-dbts';
+import { AbstractControl, UntypedFormArray, UntypedFormControl, UntypedFormGroup } from '@angular/forms';
+import { EUI_SIDESHEET_DATA, EuiSidesheetRef } from '@elemental-ui/core';
+import { EntitySchema } from '@imx-modules/imx-qbm-dbts';
 import { BaseCdr, ClassloggerService, ColumnDependentReference, ConfirmationService, SnackBarService } from 'qbm';
 import { Subscription } from 'rxjs';
-import { PolicyGroupService } from '../policy-group.service';
 import { PolicyGroup } from '../policy-group.interface';
+import { PolicyGroupService } from '../policy-group.service';
 @Component({
   templateUrl: './edit-policy-group-sidesheet.component.html',
   styleUrls: ['./edit-policy-group-sidesheet.component.scss'],
@@ -53,7 +53,7 @@ export class EditPolicyGroupSidesheetComponent implements OnInit {
     private readonly snackBar: SnackBarService,
     private readonly policyGroupService: PolicyGroupService,
     private readonly logger: ClassloggerService,
-    private readonly confirmationService: ConfirmationService
+    private readonly confirmationService: ConfirmationService,
   ) {
     this.initOrRefreshCdrDictionary();
     this.formGroup = new UntypedFormGroup({
@@ -113,7 +113,7 @@ export class EditPolicyGroupSidesheetComponent implements OnInit {
     }
   }
 
-  public addControl(columnName: string, evt: UntypedFormControl): void {
+  public addControl(columnName: string, evt: AbstractControl): void {
     setTimeout(() => this.formGroup.addControl(columnName, evt));
   }
 

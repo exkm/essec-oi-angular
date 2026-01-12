@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -28,9 +28,8 @@ import { OverlayRef } from '@angular/cdk/overlay';
 import { ErrorHandler, Injectable } from '@angular/core';
 import { EuiLoadingService } from '@elemental-ui/core';
 
-import { PortalItshopPatternAdmin, PortalItshopPatternItem, PortalItshopPatternPrivate } from 'imx-api-qer';
+import { PortalItshopPatternAdmin, PortalItshopPatternItem, PortalItshopPatternPrivate } from '@imx-modules/imx-api-qer';
 import {
-  ApiRequestOptions,
   CollectionLoadParameters,
   CompareOperator,
   EntitySchema,
@@ -41,7 +40,7 @@ import {
   InteractiveEntityWriteData,
   ParameterData,
   TypedEntity,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 
 import { ClassloggerService, SnackBarService } from 'qbm';
 import { ExtendedEntityWrapper } from '../parameter-data/extended-entity-wrapper.interface';
@@ -52,8 +51,6 @@ import { RequestParametersService } from '../shopping-cart/cart-item-edit/reques
   providedIn: 'root',
 })
 export class ItshopPatternService {
-  public abortController = new AbortController();
-
   private busyIndicator: OverlayRef;
   private busyIndicatorCounter = 0;
 
@@ -63,7 +60,7 @@ export class ItshopPatternService {
     private readonly logger: ClassloggerService,
     private readonly busyService: EuiLoadingService,
     private readonly errorHandler: ErrorHandler,
-    private readonly snackBar: SnackBarService
+    private readonly snackBar: SnackBarService,
   ) {}
 
   public get itshopPatternAdminSchema(): EntitySchema {
@@ -85,11 +82,11 @@ export class ItshopPatternService {
    */
   public async getPrivatePatterns(
     navigationState?: CollectionLoadParameters,
-    requestOpts?: ApiRequestOptions
+    signal?: AbortSignal,
   ): Promise<ExtendedTypedEntityCollection<PortalItshopPatternPrivate, unknown>> {
     this.logger.debug(this, `Retrieving private itshop patterns`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalItshopPatternPrivate.Get(navigationState, requestOpts);
+    return this.qerClient.typedClient.PortalItshopPatternPrivate.Get(navigationState, { signal });
   }
 
   /**
@@ -118,12 +115,11 @@ export class ItshopPatternService {
    * @returns A list of {@link PortalItshopPatternAdmin} entities.
    */
   public async getPatternItems(
-    navigationState?: CollectionLoadParameters, 
-    requestOpts?: ApiRequestOptions
+    navigationState?: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<PortalItshopPatternItem, unknown>> {
     this.logger.debug(this, `Retrieving public itshop patterns`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalItshopPatternItem.Get(navigationState, requestOpts);
+    return this.qerClient.typedClient.PortalItshopPatternItem.Get(navigationState);
   }
 
   /**
@@ -133,11 +129,11 @@ export class ItshopPatternService {
    */
   public async getPublicPatterns(
     navigationState?: CollectionLoadParameters,
-    requestOpts?: ApiRequestOptions
+    signal?: AbortSignal,
   ): Promise<ExtendedTypedEntityCollection<PortalItshopPatternAdmin, unknown>> {
     this.logger.debug(this, `Retrieving public itshop patterns`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalItshopPatternAdmin.Get(navigationState, requestOpts);
+    return this.qerClient.typedClient.PortalItshopPatternAdmin.Get(navigationState, { signal });
   }
 
   /**
@@ -163,7 +159,7 @@ export class ItshopPatternService {
    * @param selectedPatterns the list of itshop pattern that should be delete.
    * @returns true if at least on pattern was successfully deleted.
    */
-  public async delete(selectedPatterns: PortalItshopPatternPrivate[], adminMode?: boolean): Promise<boolean> {
+  public async delete(selectedPatterns: TypedEntity[], adminMode?: boolean): Promise<boolean> {
     let deleteCount = 0;
     this.handleOpenLoader();
     try {
@@ -222,16 +218,17 @@ export class ItshopPatternService {
 
     const typedEntity = collection.Data[index];
 
+    const columns = this.requestParametersService.createInteractiveParameterCategoryColumns(
+      {
+        Parameters: typedEntity.extendedDataRead?.Parameters,
+        index,
+      },
+      (parameter) => this.getFkProviderItemsInteractive(typedEntity, parameter),
+      typedEntity,
+    );
     return {
       typedEntity,
-      parameterCategoryColumns: this.requestParametersService.createInteractiveParameterCategoryColumns(
-        {
-          Parameters: typedEntity.extendedDataRead?.Parameters,
-          index,
-        },
-        (parameter) => this.getFkProviderItemsInteractive(typedEntity, parameter),
-        typedEntity
-      ),
+      parameterCategoryColumns: columns ?? [],
     };
   }
 
@@ -241,35 +238,35 @@ export class ItshopPatternService {
 
   public getFkProviderItemsInteractive(
     interactiveEntity: { InteractiveEntityWriteData: InteractiveEntityWriteData },
-    parameterData: ParameterData
+    parameterData: ParameterData,
   ): IFkCandidateProvider {
     const qerClient = this.qerClient;
 
     return new (class implements IFkCandidateProvider {
       getProviderItem(_columnName, fkTableName) {
-        if (parameterData.Property.FkRelation) {
+        if (parameterData.Property?.FkRelation != null) {
           return this.getFkProviderItemInteractive(
             interactiveEntity,
-            parameterData.Property.ColumnName,
-            parameterData.Property.FkRelation.ParentTableName
+            parameterData.Property?.ColumnName || '',
+            parameterData.Property?.FkRelation.ParentTableName || '',
           );
         }
 
-        if (parameterData.Property.ValidReferencedTables) {
-          const t = parameterData.Property.ValidReferencedTables.map((parentTableRef) =>
-            this.getFkProviderItemInteractive(interactiveEntity, parameterData.Property.ColumnName, parentTableRef.TableName)
+        if (parameterData.Property?.ValidReferencedTables != null) {
+          const t = parameterData.Property?.ValidReferencedTables.map((parentTableRef) =>
+            this.getFkProviderItemInteractive(interactiveEntity, parameterData.Property?.ColumnName || '', parentTableRef.TableName || ''),
           ).filter((t) => t.fkTableName == fkTableName);
           if (t.length == 1) return t[0];
-          return null;
+          return undefined;
         }
 
-        return null;
+        return undefined;
       }
 
       private getFkProviderItemInteractive(
         interactiveEntity: { InteractiveEntityWriteData: InteractiveEntityWriteData },
         columnName: string,
-        fkTableName: string
+        fkTableName: string,
       ): FkProviderItem {
         return {
           columnName,
@@ -280,7 +277,7 @@ export class ItshopPatternService {
               columnName,
               fkTableName,
               interactiveEntity.InteractiveEntityWriteData,
-              parameters
+              parameters,
             );
           },
           getDataModel: async () => ({}),
@@ -289,7 +286,7 @@ export class ItshopPatternService {
               columnName,
               fkTableName,
               interactiveEntity.InteractiveEntityWriteData,
-              { parentkey: parentkey }
+              { parentkey: parentkey },
             );
           },
         };
@@ -321,11 +318,11 @@ export class ItshopPatternService {
     return reload;
   }
 
-  public async makePublic(selectedPatterns: PortalItshopPatternAdmin[], shouldBePublic: boolean): Promise<boolean> {
+  public async makePublic(selectedPatterns: TypedEntity[], shouldBePublic: boolean): Promise<boolean> {
     let commitCount = 0;
     this.handleOpenLoader();
     try {
-      for (const pattern of selectedPatterns) {
+      for (const pattern of selectedPatterns as PortalItshopPatternAdmin[]) {
         pattern.IsPublicPattern.value = shouldBePublic;
         if (await this.tryCommit(pattern)) {
           commitCount++;
@@ -336,8 +333,8 @@ export class ItshopPatternService {
           ? '#LDS#The product bundle has been shared successfully. The product bundle is now available for all users.'
           : '#LDS#The product bundles have been shared successfully. {0} product bundles are now available for all users.'
         : commitCount === 1
-        ? '#LDS#Sharing of the product bundle has been successfully undone. The product bundle is now only available for yourself.'
-        : '#LDS#Sharing of the product bundles has been successfully undone. {0} product bundles are now only available for yourself.';
+          ? '#LDS#Sharing of the product bundle has been successfully undone. The product bundle is now only available for yourself.'
+          : '#LDS#Sharing of the product bundles has been successfully undone. {0} product bundles are now only available for yourself.';
       this.snackBar.open({ key: message, parameters: [commitCount] });
     } finally {
       this.handleCloseLoader();
@@ -347,24 +344,16 @@ export class ItshopPatternService {
 
   public handleOpenLoader(): void {
     if (this.busyIndicatorCounter === 0) {
-      setTimeout(() => (this.busyIndicator = this.busyService.show()));
+      this.busyIndicator = this.busyService.show();
     }
     this.busyIndicatorCounter++;
   }
 
   public handleCloseLoader(): void {
     if (this.busyIndicatorCounter === 1) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
+      this.busyService.hide(this.busyIndicator);
     }
     this.busyIndicatorCounter--;
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 
   private async tryCommit(pattern: PortalItshopPatternPrivate): Promise<boolean> {

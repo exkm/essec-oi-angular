@@ -1,6 +1,6 @@
 <div class="imx-content">
-  <h2 class="mat-headline" translate>#LDS#Heading Disabled Azure Active Directory Service Plans</h2>
-  <mat-card class="imx-content-card">
+  <h2 class="mat-headline-5" translate>#LDS#Heading Disabled Azure Active Directory Service Plans</h2>
+  <mat-card class="imx-card">
     <imx-data-source-toolbar
       #dst
       [settings]="dstSettings"
@@ -16,14 +16,14 @@
     <imx-data-table
       #dataTable
       [dst]="dst"
-      detailViewVisible="false"
+      [detailViewVisible]="false"
       [selectable]="true"
       (selectionChanged)="onDeniedPlanSelected($event)"
       mode="manual"
       data-imx-identifier="aad-user-disabled-plans-tabledata-table"
     >
-      <imx-data-table-column [entityColumn]="entitySchemaAadUserDeniedPlan?.Columns.UID_AADDeniedServicePlan"> </imx-data-table-column>
-      <imx-data-table-column [entityColumn]="entitySchemaAadUserDeniedPlan?.Columns.XOrigin"> </imx-data-table-column>
+      <imx-data-table-column [entityColumn]="entitySchemaAadUserDeniedPlan?.Columns?.UID_AADDeniedServicePlan"> </imx-data-table-column>
+      <imx-data-table-column [entityColumn]="entitySchemaAadUserDeniedPlan?.Columns?.XOrigin"> </imx-data-table-column>
     </imx-data-table>
 
     <imx-data-source-paginator data-imx-identifier="aad-user-disabled-plans-paginator" [dst]="dst"> </imx-data-source-paginator>
@@ -43,7 +43,7 @@
       <span translate>#LDS#Remove</span>
     </button>
 
-    <button mat-raised-button color="primary" (click)="showCreateModal()" data-imx-identifier="add-aad-user-disabled-plans">
+    <button mat-flat-button color="primary" (click)="showCreateModal()" data-imx-identifier="add-aad-user-disabled-plans">
       <span translate>#LDS#Assign disabled service plan</span>
     </button>
   </div>

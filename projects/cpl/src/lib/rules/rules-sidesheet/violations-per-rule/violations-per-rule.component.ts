@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -28,8 +28,9 @@ import { Component, Input, OnInit } from '@angular/core';
 import { EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
 
-import { CollectionLoadParameters, EntitySchema } from 'imx-qbm-dbts';
-import { DataModelWrapper, DataSourceToolbarSettings, DataSourceWrapper, DataTableGroupedData } from 'qbm';
+import { ComplianceFeatureConfig, PortalRules } from '@imx-modules/imx-api-cpl';
+import { CollectionLoadParameters, EntitySchema, TypedEntity } from '@imx-modules/imx-qbm-dbts';
+import { calculateSidesheetWidth, DataModelWrapper, DataSourceToolbarSettings, DataSourceWrapper, DataTableGroupedData } from 'qbm';
 import { RulesViolationsApproval } from '../../../rules-violations/rules-violations-approval';
 import { RulesViolationsDetailsComponent } from '../../../rules-violations/rules-violations-details/rules-violations-details.component';
 import { RulesViolationsService } from '../../../rules-violations/rules-violations.service';
@@ -42,7 +43,7 @@ import { RulesViolationsService } from '../../../rules-violations/rules-violatio
 export class ViolationsPerRuleComponent implements OnInit {
   public dataModelWrapper: DataModelWrapper;
   public dstWrapper: DataSourceWrapper<RulesViolationsApproval>;
-  public dstSettings: DataSourceToolbarSettings;
+  public dstSettings: DataSourceToolbarSettings | undefined;
   public groupedData: { [key: string]: DataTableGroupedData } = {};
 
   public entitySchema: EntitySchema;
@@ -52,7 +53,7 @@ export class ViolationsPerRuleComponent implements OnInit {
   constructor(
     private readonly rulesViolationsService: RulesViolationsService,
     private readonly translate: TranslateService,
-    private readonly sidesheet: EuiSidesheetService
+    private readonly sidesheet: EuiSidesheetService,
   ) {}
 
   async ngOnInit(): Promise<void> {
@@ -65,13 +66,8 @@ export class ViolationsPerRuleComponent implements OnInit {
     };
 
     this.dstWrapper = new DataSourceWrapper(
-      (state, requestOpts, isInitial) =>
-        isInitial
-          ? Promise.resolve({ totalCount: 0, Data: [] })
-          : this.rulesViolationsService.getRulesViolationsApprove(
-              { ...state, ...{ uid_compliancerule: this.uidRule, approvable: undefined } },
-              requestOpts
-            ),
+      (state) =>
+        this.rulesViolationsService.getRulesViolationsApprove({ ...state, ...{ uid_compliancerule: this.uidRule, approvable: undefined } }),
       [
         this.entitySchema.Columns.UID_Person,
         this.entitySchema.Columns.State,
@@ -79,29 +75,27 @@ export class ViolationsPerRuleComponent implements OnInit {
         this.entitySchema.Columns.RiskIndexReduced,
       ],
       this.entitySchema,
-      this.dataModelWrapper
+      this.dataModelWrapper,
     );
 
-    await this.getData(undefined);
+    await this.getData();
   }
 
   /**
    * Handles grouping changes with reload
    * @param groupKey The key of the group
    */
-  public async onGroupingChange(groupInfo: { key: string; isInitial: boolean }): Promise<void> {
+  public async onGroupingChange(groupKey: string): Promise<void> {
     this.rulesViolationsService.handleOpenLoader();
     try {
-      const groupedData = this.groupedData[groupInfo.key];
-      groupedData.data = groupInfo.isInitial
-        ? { totalCount: 0, Data: [] }
-        : await this.rulesViolationsService.getRulesViolationsApprove(groupedData.navigationState);
+      const groupedData = this.groupedData[groupKey];
+      groupedData.data = await this.rulesViolationsService.getRulesViolationsApprove(groupedData.navigationState);
       groupedData.settings = {
-        displayedColumns: this.dstSettings.displayedColumns,
-        dataModel: this.dstSettings.dataModel,
+        displayedColumns: this.dstSettings?.displayedColumns,
+        dataModel: this.dstSettings?.dataModel,
         dataSource: groupedData.data,
-        entitySchema: this.dstSettings.entitySchema,
-        navigationState: groupedData.navigationState,
+        entitySchema: this.entitySchema,
+        navigationState: groupedData.navigationState || {},
       };
     } finally {
       this.rulesViolationsService.handleCloseLoader();
@@ -112,15 +106,23 @@ export class ViolationsPerRuleComponent implements OnInit {
    * Opens rules-violations-details sidesheet, where you can manage the selected rule.
    * @param rule The selected rule from the Rule Violations list
    */
-  public async showRulesViolationsDetail(rule: RulesViolationsApproval) {
-    const complianceRule = await this.rulesViolationsService.getComplianceRuleByUId(rule);
-    const config = await this.rulesViolationsService.featureConfig();
+  public async showRulesViolationsDetail(entity: TypedEntity) {
+    this.rulesViolationsService.handleOpenLoader();
+    const rule = entity as RulesViolationsApproval;
+    let complianceRule: PortalRules;
+    let config: ComplianceFeatureConfig;
+    try {
+      complianceRule = await this.rulesViolationsService.getComplianceRuleByUId(rule);
+      config = await this.rulesViolationsService.featureConfig();
+    } finally {
+      this.rulesViolationsService.handleCloseLoader();
+    }
     await this.sidesheet
       .open(RulesViolationsDetailsComponent, {
         title: await this.translate.get('#LDS#Heading View Rule Violation Details').toPromise(),
         subTitle: rule.GetEntity().GetDisplay(),
         padding: '0px',
-        width: 'max(1000px, 70%)',
+        width: calculateSidesheetWidth(1000),
         testId: 'rules-violations-informations-sidesheet',
         data: {
           selectedRulesViolation: rule,
@@ -139,20 +141,9 @@ export class ViolationsPerRuleComponent implements OnInit {
   public async getData(parameter?: CollectionLoadParameters): Promise<void> {
     this.rulesViolationsService.handleOpenLoader();
     try {
-      const dstSettings = await this.dstWrapper.getDstSettings(
-        parameter,
-        { signal: this.rulesViolationsService.abortController.signal }
-      );
-      if (dstSettings) {
-        this.dstSettings = dstSettings;
-      }
+      this.dstSettings = await this.dstWrapper.getDstSettings(parameter);
     } finally {
       this.rulesViolationsService.handleCloseLoader();
     }
-  }
-
-  public onSearch(keywords: string): Promise<void> {
-    this.rulesViolationsService.abortCall();
-    return this.getData({ search: keywords });
   }
 }

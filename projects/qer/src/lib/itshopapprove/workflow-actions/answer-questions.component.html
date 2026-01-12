@@ -5,7 +5,12 @@
 <div data-imx-identifier="Container7" *ngIf="0 < this.personwantsorg.length">
   <p>{{ '#LDS#You have been asked to answer inquiries about the following requests.' | translate }}</p>
 
-  <VI_ITShop_PWO_MasterDetail [ShowCancelOrder]="false" [DbWhereClause]="PWOWhereClause()" [IsReadOnly]="true" [PersonWantsOrg]="PersonWantsOrg">
+  <VI_ITShop_PWO_MasterDetail
+    [ShowCancelOrder]="false"
+    [DbWhereClause]="PWOWhereClause()"
+    [IsReadOnly]="true"
+    [PersonWantsOrg]="PersonWantsOrg"
+  >
     <ng-template AdditionalActions>
       <button mat-button (click)="Button3()">{{ '#LDS#Respond' | translate }}</button>
     </ng-template>
@@ -43,6 +48,6 @@ from PWODecisionHistory where DecisionType = 'Query' and UID_PersonRelated = Get
   </mat-dialog-content>
   <mat-dialog-actions>
     <button data-imx-identifier="Button4" mat-button (click)="Button4()" mat-dialog-close>{{ '#LDS#Save' | translate }}</button>
-    <button mat-raised-button type="button" mat-dialog-close>{{ '#LDS#Cancel' | translate }}</button>
+    <button mat-stroked-button type="button" mat-dialog-close>{{ '#LDS#Cancel' | translate }}</button>
   </mat-dialog-actions>
 </ng-template>

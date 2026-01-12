@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,43 +27,40 @@
 import { Injectable } from '@angular/core';
 import { Subject } from 'rxjs';
 
-import { ClassloggerService, DataSourceToolbarExportMethod } from 'qbm';
+import {
+  PortalAdminPerson,
+  PortalPersonAll,
+  PortalPersonReports,
+  PortalPersonUid,
+  V2ApiClientMethodFactory,
+} from '@imx-modules/imx-api-qer';
 import {
   CollectionLoadParameters,
-  TypedEntityCollectionData,
-  FilterType,
   CompareOperator,
-  EntityCollectionData,
-  GroupInfoData,
   DataModel,
+  EntityCollectionData,
   EntitySchema,
   ExtendedTypedEntityCollection,
   FilterData,
+  FilterType,
+  GroupInfoData,
   MethodDefinition,
   MethodDescriptor,
-} from 'imx-qbm-dbts';
-import {
-  PortalPersonReports,
-  PortalPersonAll,
-  PortalAdminPerson,
-  PortalPersonUid,
-  ViewConfigData,
-  V2ApiClientMethodFactory,
-} from 'imx-api-qer';
-import { QerApiService } from '../qer-api-client.service';
+  TypedEntityCollectionData,
+} from '@imx-modules/imx-qbm-dbts';
+import { ClassloggerService, DataSourceToolbarExportMethod } from 'qbm';
 import { QerPermissionsService } from '../admin/qer-permissions.service';
+import { QerApiService } from '../qer-api-client.service';
 import { DuplicateCheckParameter } from './create-new-identity/duplicate-check-parameter.interface';
 
 @Injectable()
 export class IdentitiesService {
   public authorityDataDeleted: Subject<string> = new Subject();
 
-  private abortController = new AbortController();
-
   constructor(
     private readonly qerClient: QerApiService,
     private readonly logger: ClassloggerService,
-    private readonly qerPermissions: QerPermissionsService
+    private readonly qerPermissions: QerPermissionsService,
   ) {}
 
   public get personReportsSchema(): EntitySchema {
@@ -99,24 +96,22 @@ export class IdentitiesService {
    *
    * @returns Wrapped list of Persons.
    */
-  public async getAllPerson(navigationState: CollectionLoadParameters): Promise<TypedEntityCollectionData<PortalPersonAll>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
+  public async getAllPerson(
+    navigationState: CollectionLoadParameters,
+    signal?: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalPersonAll>> {
     this.logger.debug(this, `Retrieving person list`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalPersonAll.Get(navigationState, { signal: this.abortController.signal });
+    return this.qerClient.typedClient.PortalPersonAll.Get(navigationState, { signal });
   }
 
-  public async getAllPersonAdmin(navigationState: CollectionLoadParameters): Promise<TypedEntityCollectionData<PortalAdminPerson>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
+  public async getAllPersonAdmin(
+    navigationState: CollectionLoadParameters,
+    signal: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalAdminPerson>> {
     this.logger.debug(this, `Retrieving person list`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalAdminPerson.Get(navigationState, { signal: this.abortController.signal });
+    return this.qerClient.typedClient.PortalAdminPerson.Get(navigationState, { signal });
   }
 
   /**
@@ -131,10 +126,10 @@ export class IdentitiesService {
     return (await this.qerClient.typedClient.PortalPersonUid.Get(uid, navigationState)).Data[0];
   }
 
-  public exportAdminPerson(navigationState?: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportAdminPerson(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_admin_person_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
@@ -146,10 +141,10 @@ export class IdentitiesService {
     };
   }
 
-  public exportPerson(navigationState?: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportPerson(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
           method = factory.portal_person_reports_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
@@ -168,31 +163,38 @@ export class IdentitiesService {
    *
    * @returns Wrapped list of Persons.
    */
-  public async getReportsOfManager(navigationState: CollectionLoadParameters): Promise<TypedEntityCollectionData<PortalPersonReports>> {
-    if (navigationState?.search !== undefined) {
-      // abort the request only while searching
-      this.abortCall();
-    }
+  public async getReportsOfManager(
+    navigationState: CollectionLoadParameters,
+    signal: AbortSignal,
+  ): Promise<TypedEntityCollectionData<PortalPersonReports>> {
     this.logger.debug(this, `Retrieving reports of the manager`);
     this.logger.trace('Navigation state', navigationState);
-    return this.qerClient.typedClient.PortalPersonReports.Get(navigationState, { signal: this.abortController.signal });
+    return this.qerClient.typedClient.PortalPersonReports.Get(navigationState, { signal });
   }
 
-  public async getGroupedAllPerson(columns: string, navigationState: CollectionLoadParameters): Promise<GroupInfoData> {
+  public async getGroupedAllPerson(
+    columns: string,
+    navigationState: CollectionLoadParameters,
+    signal: AbortSignal,
+  ): Promise<GroupInfoData> {
     this.logger.debug(this, `Retrieving person list`);
     this.logger.trace('Navigation state', navigationState);
 
-    return this.qerClient.client.portal_admin_person_group_get({
-      by: columns,
-      def: '',
-      StartIndex: navigationState.StartIndex,
-      PageSize: navigationState.PageSize,
-      withcount: true,
-      withmanager: '',
-      orphaned: '',
-      deletedintarget: '',
-      isinactive: '',
-    });
+    return this.qerClient.client.portal_admin_person_group_get(
+      {
+        by: columns,
+        def: '',
+        StartIndex: navigationState.StartIndex,
+        PageSize: navigationState.PageSize,
+        filter: navigationState.filter,
+        withcount: true,
+        withmanager: navigationState?.withmanager || '',
+        orphaned: navigationState?.orphaned || '',
+        deletedintarget: navigationState?.deletedintarget || '',
+        isinactive: navigationState?.isinactive || '',
+      },
+      { signal },
+    );
   }
 
   public async userIsAdmin(): Promise<boolean> {
@@ -235,7 +237,7 @@ export class IdentitiesService {
   }
 
   public buildFilterForduplicates(parameter: DuplicateCheckParameter): FilterData[] {
-    const filter = [];
+    const filter: FilterData[] = [];
     if (parameter.firstName != null && parameter.firstName !== '' && parameter.lastName != null && parameter.lastName !== '') {
       filter.push(this.buildFilter('FirstName', parameter.firstName));
       filter.push(this.buildFilter('LastName', parameter.lastName));
@@ -266,10 +268,5 @@ export class IdentitiesService {
       ColumnName: column,
       Value1: value,
     };
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

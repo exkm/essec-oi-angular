@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,10 +27,9 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 
-import { IEntityColumn } from 'imx-qbm-dbts';
-import { ColumnDependentReference } from '../column-dependent-reference.interface';
+import { IEntityColumn } from '@imx-modules/imx-qbm-dbts';
 import { CdrEditorComponent } from '../cdr-editor/cdr-editor.component';
-
+import { ColumnDependentReference } from '../column-dependent-reference.interface';
 
 /**
  * Provides a column editor component, that wraps around a {@link CdrEditor | column dependent reference editor}.
@@ -45,7 +44,7 @@ export class EntityColumnEditorComponent implements OnChanges {
    * @ignore only used in template.
    * The column dependent reference used by the editor.
    */
-  public cdr: ColumnDependentReference;
+  public cdr: ColumnDependentReference | undefined;
 
   /**
    * An entity column, that should be edited with a {@link CdrEditor | column dependent reference editor}.
@@ -53,16 +52,22 @@ export class EntityColumnEditorComponent implements OnChanges {
   @Input() public column: IEntityColumn;
 
   /**
+   * An entity column, that should be edited with a {@link CdrEditor | column dependent reference editor}.
+   */
+  @Input() public isMandatory: boolean;
+
+  /**
    * Indicator, whether the control should be displayed as read-only.
    */
   @Input() public readonly: boolean;
+  @Input() public display: string;
 
   /**
    * This is emitted, after the control is created properly.
    * Only after this, the component can be added to a formGroup or FormArray.
    */
   @Output() public controlCreated = new EventEmitter<{ name: string; control: AbstractControl }>();
-  
+
   /**
    * An event, that is emitted, if the value of the cdr is pending.
    */
@@ -79,11 +84,13 @@ export class EntityColumnEditorComponent implements OnChanges {
    * @param changes The changes that are applied (only column and readonly is evaluated).
    */
   public ngOnChanges(changes: SimpleChanges): void {
-    if (changes['column'] || changes['readonly']) {
+    if (changes['column'] || changes['readonly'] || changes['isMandatory']) {
       this.cdr = this.column
         ? {
             column: this.column,
             isReadOnly: () => this.readonly || !this.column.GetMetadata().CanEdit(),
+            minLength: this.isMandatory ? 1 : 0,
+            display: this.display,
           }
         : undefined;
     }

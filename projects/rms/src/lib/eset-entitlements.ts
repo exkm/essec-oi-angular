@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { RoleAssignmentData } from 'imx-api-qer';
+import { RoleAssignmentData } from '@imx-modules/imx-api-qer';
 import {
   CollectionLoadParameters,
   CompareOperator,
@@ -32,7 +32,7 @@ import {
   FilterType,
   IEntity,
   TypedEntity,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import { ImxTranslationProviderService } from 'qbm';
 import { IRoleEntitlements } from 'qer';
 import { RmsApiService } from './rms-api-client.service';
@@ -48,18 +48,20 @@ export class EsetEntitlements implements IRoleEntitlements {
   public async getCollection(
     id: string,
     navigationState?: CollectionLoadParameters,
-    objectKeyForFiltering?: string
+    objectKeyForFiltering?: string,
   ): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>> {
     return this.api.typedClient.PortalRolesConfigEntitlementsEset.Get(id, {
       ...navigationState,
-      filter: objectKeyForFiltering ? [
-        {
-          ColumnName: 'Entitlement',
-          CompareOp: CompareOperator.Equal,
-          Type: FilterType.Compare,
-          Value1: objectKeyForFiltering,
-        },
-      ] : undefined,
+      filter: objectKeyForFiltering
+        ? [
+            {
+              ColumnName: 'Entitlement',
+              CompareOp: CompareOperator.Equal,
+              Type: FilterType.Compare,
+              Value1: objectKeyForFiltering,
+            },
+          ]
+        : undefined,
     });
   }
 

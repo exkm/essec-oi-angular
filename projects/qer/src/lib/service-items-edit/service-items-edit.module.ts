@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -31,11 +31,13 @@ import { RouterModule, Routes } from '@angular/router';
 import { EuiCoreModule, EuiMaterialModule } from '@elemental-ui/core';
 import { TranslateModule } from '@ngx-translate/core';
 
+import { MatTableModule } from '@angular/material/table';
 import {
   CdrModule,
   ClassloggerService,
   DataSourceToolbarModule,
   DataTableModule,
+  DataViewModule,
   HELP_CONTEXTUAL,
   HelpContextualModule,
   MenuItem,
@@ -74,10 +76,15 @@ const routes: Routes = [
     ServiceItemsEditFormModule,
     TranslateModule,
     HelpContextualModule,
+    MatTableModule,
+    DataViewModule,
   ],
 })
 export class ServiceItemsEditModule {
-  constructor(private readonly menuService: MenuService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶️ ServiceItemsEditModule loaded');
     this.setupMenu();
   }
@@ -96,7 +103,7 @@ export class ServiceItemsEditModule {
       }
 
       if (items.length === 0) {
-        return null;
+        return;
       }
       return {
         id: 'ROOT_Setup',

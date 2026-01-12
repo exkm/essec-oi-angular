@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -28,7 +28,7 @@ import { ErrorHandler, Injectable, OnDestroy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { BehaviorSubject, Observable } from 'rxjs';
 
-import { PortalItshopPatternRequestable, PortalServicecategories, PortalShopServiceitems } from 'imx-api-qer';
+import { PortalItshopPatternRequestable, PortalServicecategories, PortalShopServiceitems } from '@imx-modules/imx-api-qer';
 import {
   CollectionLoadParameters,
   CompareOperator,
@@ -36,10 +36,11 @@ import {
   EntityValue,
   FilterData,
   FilterType,
+  FkProviderItem,
   IWriteValue,
   LocalProperty,
   ValueStruct,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -47,6 +48,7 @@ import {
   DataSourceToolbarComponent,
   DataSourceToolbarSettings,
   EntityService,
+  ISessionState,
   LdsReplacePipe,
   SettingsService,
 } from 'qbm';
@@ -79,38 +81,40 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.recipientsProperty = value;
     this.recipients$.next(value);
   }
-  public recipients$ = new BehaviorSubject<IWriteValue<string>>(null);
+  public recipients$ = new BehaviorSubject<IWriteValue<string> | undefined>(undefined);
   //#endregion
 
   //#region Current Product Source
-  private currentProductSourceProperty: CurrentProductSource;
-  public get currentProductSource(): CurrentProductSource {
+  private currentProductSourceProperty: CurrentProductSource | undefined;
+  public get currentProductSource(): CurrentProductSource | undefined {
     return this.currentProductSourceProperty;
   }
-  public set currentProductSource(value: CurrentProductSource) {
-    value.dst.itemStatus = {
-      enabled: (prod: PortalShopServiceitems): boolean => {
-        return prod.IsRequestable === undefined || prod.IsRequestable?.value;
-      },
-    };
+  public set currentProductSource(value: CurrentProductSource | undefined) {
+    if (value) {
+      value!.dst.itemStatus = {
+        enabled: (prod: PortalShopServiceitems): boolean => {
+          return prod.IsRequestable === undefined || prod.IsRequestable?.value;
+        },
+      };
+    }
     this.currentProductSourceProperty = value;
     this.currentProductSource$.next(value);
   }
 
-  public currentProductSource$ = new BehaviorSubject<CurrentProductSource>(null);
+  public currentProductSource$ = new BehaviorSubject<CurrentProductSource | undefined>(undefined);
   //#endregion
 
   //#region DST Settings
-  public dstSettingsAllProducts: DataSourceToolbarSettings;
-  public dstSettingsPeerGroupProducts: DataSourceToolbarSettings;
-  public dstSettingsPeerGroupOrgs: DataSourceToolbarSettings;
-  public dstSettingsReferenceUserProducts: DataSourceToolbarSettings;
-  public dstSettingsReferenceUserOrgs: DataSourceToolbarSettings;
-  public dstSettingsProductBundles: DataSourceToolbarSettings;
+  public dstSettingsAllProducts: DataSourceToolbarSettings | undefined;
+  public dstSettingsPeerGroupProducts: DataSourceToolbarSettings | undefined;
+  public dstSettingsPeerGroupOrgs: DataSourceToolbarSettings | undefined;
+  public dstSettingsReferenceUserProducts: DataSourceToolbarSettings | undefined;
+  public dstSettingsReferenceUserOrgs: DataSourceToolbarSettings | undefined;
+  public dstSettingsProductBundles: DataSourceToolbarSettings | undefined;
   //#endregion
 
   //#region Search Api
-  public searchApi$ = new BehaviorSubject<() => Observable<any>>(null);
+  public searchApi$ = new BehaviorSubject<((keywords: string) => Observable<any> | undefined) | undefined>(undefined);
 
   private disableSearchProperty: boolean;
   public get disableSearch(): boolean {
@@ -120,7 +124,7 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.disableSearchProperty = value;
     this.disableSearch$.next(value);
   }
-  public disableSearch$ = new BehaviorSubject<boolean>(null);
+  public disableSearch$ = new BehaviorSubject<boolean | undefined>(undefined);
 
   public keywords: string = '';
   //#endregion
@@ -134,22 +138,22 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.navigationStateProperty = value;
     this.navigationState$.next(value);
   }
-  public navigationState$ = new BehaviorSubject<CollectionLoadParameters | ServiceItemParameters>(null);
+  public navigationState$ = new BehaviorSubject<CollectionLoadParameters | ServiceItemParameters | undefined>(undefined);
   //#endregion
 
   //#region Selected Tab
-  private selectedTabProperty: NewRequestTabModel;
-  public get selectedTab(): NewRequestTabModel {
+  private selectedTabProperty: NewRequestTabModel | undefined;
+  public get selectedTab(): NewRequestTabModel | undefined {
     return this.selectedTabProperty;
   }
-  public set selectedTab(value: NewRequestTabModel) {
+  public set selectedTab(value: NewRequestTabModel | undefined) {
     this.selectedTabProperty = value;
     // this.dst?.clearSearch();
 
     this.selectedTab$.next(value);
     // this.clearSearch$.next(true);
   }
-  public selectedTab$ = new BehaviorSubject<NewRequestTabModel>(null);
+  public selectedTab$ = new BehaviorSubject<NewRequestTabModel | undefined>(undefined);
   //#endregion
 
   // CHECK - Do we need this
@@ -167,19 +171,19 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.selectedChipProperty = value;
     this.selectedChip$.next(value);
   }
-  public selectedChip$ = new BehaviorSubject<number>(null);
+  public selectedChip$ = new BehaviorSubject<number | undefined>(undefined);
   //#endregion
 
   //#region Selected Category. If no category is selected (we are on root level) show root level text.
-  private selectedCategoryProperty: PortalServicecategories;
-  public get selectedCategory(): PortalServicecategories {
+  private selectedCategoryProperty: PortalServicecategories | undefined;
+  public get selectedCategory(): PortalServicecategories | undefined {
     return this.selectedCategoryProperty;
   }
-  public set selectedCategory(value: PortalServicecategories) {
+  public set selectedCategory(value: PortalServicecategories | undefined) {
     this.selectedCategoryProperty = value;
     this.selectedCategory$.next(value);
   }
-  public selectedCategory$ = new BehaviorSubject<PortalServicecategories>(null);
+  public selectedCategory$ = new BehaviorSubject<PortalServicecategories | undefined>(undefined);
   //#endregion
 
   //#region Product Selection: Include Child Categories
@@ -195,27 +199,27 @@ export class NewRequestOrchestrationService implements OnDestroy {
   //#endregion
 
   //#region Reference User
-  private referenceUserProperty: ValueStruct<string>;
-  public get referenceUser(): ValueStruct<string> {
+  private referenceUserProperty: ValueStruct<string> | undefined;
+  public get referenceUser(): ValueStruct<string> | undefined {
     return this.referenceUserProperty;
   }
-  public set referenceUser(value: ValueStruct<string>) {
+  public set referenceUser(value: ValueStruct<string> | undefined) {
     this.referenceUserProperty = value;
     this.referenceUser$.next(value);
   }
-  public referenceUser$ = new BehaviorSubject<ValueStruct<string>>(null);
+  public referenceUser$ = new BehaviorSubject<ValueStruct<string> | undefined>(undefined);
   //#endregion
 
   //#region Product Bundle
-  private productBundleProperty: PortalItshopPatternRequestable;
-  public get productBundle(): PortalItshopPatternRequestable {
+  private productBundleProperty: PortalItshopPatternRequestable | undefined;
+  public get productBundle(): PortalItshopPatternRequestable | undefined {
     return this.productBundleProperty;
   }
-  public set productBundle(value: PortalItshopPatternRequestable) {
+  public set productBundle(value: PortalItshopPatternRequestable | undefined) {
     this.productBundleProperty = value;
     this.productBundle$.next(value);
   }
-  public productBundle$ = new BehaviorSubject<PortalItshopPatternRequestable>(null);
+  public productBundle$ = new BehaviorSubject<PortalItshopPatternRequestable | undefined>(undefined);
   //#endregion
 
   //#region SelectedView
@@ -227,7 +231,7 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.selectedViewProperty = value;
     this.selectedView$.next(value);
   }
-  public selectedView$ = new BehaviorSubject<SelectedProductSource>(null);
+  public selectedView$ = new BehaviorSubject<SelectedProductSource | undefined>(undefined);
   //#endregion
 
   //#region AbortController
@@ -235,6 +239,17 @@ export class NewRequestOrchestrationService implements OnDestroy {
 
   public serviceCategoryAbortController = new AbortController();
   //#endregion
+
+  //#region loggin State
+  private isLoggedInStateProperty: boolean;
+  public get isLoggedIn(): boolean {
+    return this.isLoggedInStateProperty;
+  }
+  public set isLoggedIn(value: boolean) {
+    this.isLoggedInStateProperty = value;
+    this.isLoggedInState$.next(value);
+  }
+  public isLoggedInState$ = new BehaviorSubject<boolean>(false);
 
   //#endregion
 
@@ -248,18 +263,25 @@ export class NewRequestOrchestrationService implements OnDestroy {
     private errorHandler: ErrorHandler,
     private translator: TranslateService,
     private ldsReplace: LdsReplacePipe,
-    settingsService: SettingsService
+    settingsService: SettingsService,
   ) {
     this.navigationState = { PageSize: settingsService.DefaultPageSize, StartIndex: 0 };
-    authentication.onSessionResponse.subscribe(async (elem) => {
-      this.userUid = elem.UserUid;
+    authentication.onSessionResponse.subscribe(async (session: ISessionState) => {
+      this.userUid = session.UserUid || '';
+
+      this.isLoggedIn = session.IsLoggedIn ?? false;
+
+      if (!this.isLoggedIn) {
+        this.navigationState = { PageSize: settingsService.DefaultPageSize, StartIndex: 0 };
+        return;
+      }
 
       if (this.userUid == null) {
         return;
       }
 
-      if (this.lastLoggedInUser !== elem.UserUid) {
-        this.lastLoggedInUser = elem.UserUid;
+      if (this.lastLoggedInUser !== this.userUid) {
+        this.lastLoggedInUser = this.userUid;
         this.selectionService.clearProducts();
         await this.initRecipients();
       }
@@ -267,7 +289,13 @@ export class NewRequestOrchestrationService implements OnDestroy {
   }
 
   public ngOnDestroy(): void {
-    this.referenceUser = null;
+    this.dstSettingsAllProducts = undefined;
+    this.dstSettingsPeerGroupProducts;
+    this.dstSettingsPeerGroupOrgs = undefined;
+    this.dstSettingsReferenceUserProducts = undefined;
+    this.dstSettingsReferenceUserOrgs = undefined;
+    this.dstSettingsProductBundles = undefined;
+    this.referenceUser = undefined;
   }
 
   public preselectBySource(source: SelectedProductSource, dst: DataSourceToolbarComponent): void {
@@ -286,8 +314,10 @@ export class NewRequestOrchestrationService implements OnDestroy {
     this.recipients$.next(this.recipients);
   }
 
-  public async setRecipients(value: ValueStruct<string>): Promise<void> {
-    await this.recipients.Column.PutValueStruct(value);
+  public async setRecipients(value: ValueStruct<string> | undefined): Promise<void> {
+    if (value != null) {
+      await this.recipients.Column.PutValueStruct(value);
+    }
     this.recipients$.next(this.recipients);
   }
 
@@ -344,15 +374,23 @@ export class NewRequestOrchestrationService implements OnDestroy {
     // Check if this is a valid person
     const DisplayValue = await this.getPersonDisplay(uidPerson);
     if (!DisplayValue) {
-      console.error(`There was an issue retrieving this person from the database: ${uidPerson}`);
-      this.errorHandler.handleError(this.ldsReplace.transform(this.translator.instant('#LDS#WD_InputInvalid'), uidPerson));
+      this.errorHandler.handleError(
+        this.ldsReplace.transform(
+          this.translator.instant('#LDS#The selected recipient "{0}" does not exist. Select a different recipient.'),
+          uidPerson,
+        ),
+      );
       return;
     }
     // Check if we could set this person through the fkTable
     const canBeSet = await this.canRecipientBeSet(uidPerson);
     if (!canBeSet) {
-      console.error(`This person cannot be requested for by the current identity: ${uidPerson}`);
-      this.errorHandler.handleError(this.ldsReplace.transform(this.translator.instant('#LDS#WD_InputInvalid'), uidPerson));
+      this.errorHandler.handleError(
+        this.ldsReplace.transform(
+          this.translator.instant('#LDS#You cannot request products for the selected identity "{0}". Select a different recipient.'),
+          uidPerson,
+        ),
+      );
       return;
     }
     // Otherwise apply
@@ -374,9 +412,9 @@ export class NewRequestOrchestrationService implements OnDestroy {
     const fkProviderItems = this.qerClient.client.getFkProviderItems('portal/cartitem').map((item) => ({
       ...item,
       load: (_, parameters = {}) => item.load(dummyCartItemEntity, parameters),
-      getDataModel: async (entity) => item.getDataModel(entity),
-      getFilterTree: async (entity, parentKey) => item.getFilterTree(entity, parentKey),
-    }));
+      getDataModel: async (entity) => item?.getDataModel?.(entity),
+      getFilterTree: async (entity, parentKey) => item?.getFilterTree?.(entity, parentKey),
+    })) as FkProviderItem[];
 
     const column = this.entityService.createLocalEntityColumn(recipientsProp, fkProviderItems, { Value: this.userUid });
     this.recipients = new EntityValue(column);

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { Component, EventEmitter } from '@angular/core';
+import { Component, ErrorHandler, EventEmitter } from '@angular/core';
 import { UntypedFormControl, Validators } from '@angular/forms';
 import { EuiSelectOption } from '@elemental-ui/core';
 import { Subject, Subscription } from 'rxjs';
@@ -39,7 +39,6 @@ import { EntityColumnContainer } from '../entity-column-container';
   styleUrls: ['./edit-bitmask.component.scss'],
 })
 export class EditBitmaskComponent implements CdrEditor {
-
   /**
    * The form control associated with the editor.
    */
@@ -68,7 +67,10 @@ export class EditBitmaskComponent implements CdrEditor {
   private readonly subscribers: Subscription[] = [];
   private isWriting = false;
 
-  constructor(private readonly logger: ClassloggerService) {}
+  constructor(
+    private readonly errorHandler: ErrorHandler,
+    private readonly logger: ClassloggerService,
+  ) {}
 
   /**
    * Binds a column dependent reference to the component.
@@ -84,6 +86,7 @@ export class EditBitmaskComponent implements CdrEditor {
         this.logger.debug(this, 'value is required');
         this.control.setValidators(Validators.required);
       }
+
       if (cdref.minlengthSubject) {
         this.subscribers.push(
           cdref.minlengthSubject.subscribe(() => {
@@ -96,6 +99,7 @@ export class EditBitmaskComponent implements CdrEditor {
           }),
         );
       }
+
       this.subscribers.push(
         this.columnContainer.subscribe(() => {
           if (!this.isWriting) {
@@ -120,23 +124,34 @@ export class EditBitmaskComponent implements CdrEditor {
    * @param values The values, that will be used as a new value.
    */
   private async writeValue(value: Number): Promise<void> {
+    if (this.control.errors) {
+      this.logger.debug(this, 'writeValue - client validation failed');
+      return;
+    }
     this.logger.debug(this, 'writeValue called with value', value);
+
     if (!this.columnContainer.canEdit || this.columnContainer.value === value) {
       return;
     }
+
+    const resetValue = this.columnContainer.value;
+
     try {
       this.isWriting = true;
       this.logger.debug(this, 'writeValue - PutValue...');
       await this.columnContainer.updateValue(value);
     } catch (e) {
-      this.logger.error(this, e);
+      this.errorHandler?.handleError(e);
+      this.control.setValue(resetValue, { emitEvent: true });
     } finally {
       this.isWriting = false;
       const valueAfterWrite = this.toArray(this.columnContainer.value);
       if (this.control.value !== valueAfterWrite) {
         this.control.setValue(valueAfterWrite, { emitEvent: false });
       }
+      this.control.updateValueAndValidity();
     }
+
     this.valueHasChanged.emit({ value, forceEmit: true });
   }
 
@@ -144,6 +159,7 @@ export class EditBitmaskComponent implements CdrEditor {
     let array: number[] = [];
     let binaryRepresentation = parseInt(value.toString(), 10).toString(2);
     binaryRepresentation = binaryRepresentation.split('').reverse().join('');
+
     // You need to reverse the string to get the power of 2 corresponding
     for (let i = binaryRepresentation.length - 1; i >= 0; i--) {
       if (Number(binaryRepresentation[i]) === 1) {
@@ -161,26 +177,14 @@ export class EditBitmaskComponent implements CdrEditor {
     return result;
   }
 
-  private getBinaryNumber(idx: number): number {
+  protected getBinaryNumber(idx: number): number {
     return Math.pow(2, idx);
   }
 
   private async initOptions(): Promise<void> {
     const bitMaskCaptions = this.columnContainer?.metaData?.GetBitMaskCaptions();
-    this.options =
-      bitMaskCaptions
-        ?.map((elem, idx): EuiSelectOption => ({ display: elem, value: this.getBinaryNumber(idx) }))
-        // afterwards reduce empty options (= deactivated bitmask captions)
-        .filter((option) => option.display.length > 0) || [];
-
-    // don't show deactivated options as selected
-    const newValues = [];
-    const values = this.control.value;
-    values.forEach((value) => {
-      if (this.options.filter((option) => option.value === value).length !== 0) {
-        newValues.push(value);
-      }
-    });
-    this.control.setValue(newValues, { emitEvent: false });
+    const allOptions = bitMaskCaptions?.map((elem, idx): EuiSelectOption => ({ display: elem, value: this.getBinaryNumber(idx) })) || [];
+    // filter out deactivated captions, these are empty strings
+    this.options = allOptions?.filter((option: EuiSelectOption) => !!option?.display.length);
   }
 }

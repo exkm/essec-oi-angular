@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -34,25 +34,25 @@ import { ProjectConfigurationService } from 'qer';
 })
 export class HardwareGuardService implements CanActivate {
   constructor(
-    private readonly appConfig: AppConfigService,
+    private readonly config: AppConfigService,
     private readonly projectConfig: ProjectConfigurationService,
-    private readonly routeGuardService: RouteGuardService,
     private readonly systemInfo: SystemInfoService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly routeGuardService: RouteGuardService,
   ) {}
 
   public async canActivate(route: ActivatedRouteSnapshot, state: RouterStateSnapshot): Promise<boolean> {
     if (await this.routeGuardService.canActivate(route, state)) {
-      const preprops = (await this.systemInfo.get()).PreProps;
-      const hardware = (await this.projectConfig.getConfig()).DeviceConfig.VI_Hardware_Enabled;
+      const preprops = (await this.systemInfo.get()).PreProps || [];
+      const hardware = !!(await this.projectConfig.getConfig()).DeviceConfig?.VI_Hardware_Enabled;
       if (hardware && preprops.includes('MAC')) {
         return true;
       }
-      this.router.navigate([this.appConfig.Config.routeConfig.start]);
+
+      this.router.navigate([this.config.Config.routeConfig?.start]);
       return false;
     }
-
-    this.router.navigate([this.appConfig.Config.routeConfig.login]);
+    this.router.navigate([this.config.Config.routeConfig?.login]);
     return false;
   }
 }

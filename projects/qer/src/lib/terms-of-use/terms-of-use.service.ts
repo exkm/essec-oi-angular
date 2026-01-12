@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,8 +27,8 @@
 import { Injectable } from '@angular/core';
 import { EuiDownloadOptions } from '@elemental-ui/core';
 
-import { CompareOperator, FilterType, MethodDefinition } from 'imx-qbm-dbts';
-import { PortalTermsofuse, QerProjectConfig, V2ApiClientMethodFactory } from 'imx-api-qer';
+import { PortalTermsofuse, QerProjectConfig, V2ApiClientMethodFactory } from '@imx-modules/imx-api-qer';
+import { CompareOperator, FilterType, MethodDefinition } from '@imx-modules/imx-qbm-dbts';
 import { AppConfigService, ElementalUiConfigService } from 'qbm';
 
 import { ProjectConfigurationService } from '../project-configuration/project-configuration.service';
@@ -47,7 +47,7 @@ export class TermsOfUseService {
     private readonly appConfig: AppConfigService,
     private readonly elementalUiConfigService: ElementalUiConfigService,
     private readonly qerClient: QerApiService,
-    private readonly projectConfigService: ProjectConfigurationService
+    private readonly projectConfigService: ProjectConfigurationService,
   ) {}
 
   /**
@@ -80,12 +80,7 @@ export class TermsOfUseService {
         },
       ],
     });
-
-    if (result.totalCount > 0) {
-      return result.Data[0];
-    } else {
-      return;
-    }
+    return result.Data[0];
   }
 
   /**
@@ -108,7 +103,7 @@ export class TermsOfUseService {
   public async getStepUpAuthenticationProvider(): Promise<string> {
     let projectConfig: QerProjectConfig;
     projectConfig = await this.projectConfigService.getConfig();
-    return projectConfig?.ITShopConfig.StepUpAuthenticationProvider;
+    return projectConfig.ITShopConfig?.StepUpAuthenticationProvider || '';
   }
 
   /**

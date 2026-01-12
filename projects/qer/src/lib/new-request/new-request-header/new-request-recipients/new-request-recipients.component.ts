@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,11 +26,12 @@
 
 import { Component, OnDestroy } from '@angular/core';
 import { EuiSidesheetService } from '@elemental-ui/core';
+import { MultiValue } from '@imx-modules/imx-qbm-dbts';
 import { TranslateService } from '@ngx-translate/core';
-import { MultiValue } from 'imx-qbm-dbts';
-import { ConfirmationService, FkAdvancedPickerComponent, MultiValueService } from 'qbm';
+import { ConfirmationService, FkAdvancedPickerComponent, MultiValueService, calculateSidesheetWidth } from 'qbm';
 import { NewRequestOrchestrationService } from '../../new-request-orchestration.service';
 import { FKAdvancedPickerResponse } from '../../new-request-product/fk-advanced-picker-response';
+import { SelectedProductSource } from '../../new-request-selected-products/selected-product-item.interface';
 import { RecipientsApiService } from './recipients-api.service';
 
 @Component({
@@ -45,12 +46,24 @@ export class NewRequestRecipientsComponent implements OnDestroy {
     private recipientsApi: RecipientsApiService,
     private sidesheetService: EuiSidesheetService,
     private translateService: TranslateService,
-    private confirmationService: ConfirmationService
-  ) {}
+    private confirmationService: ConfirmationService,
+  ) { }
 
   ngOnDestroy(): void {
     // Make sure that once you navigate away the default user is set again within the service
     this.setDefaultUser();
+  }
+
+  /**
+   * Check if we have a multi or singular valued selection
+   */
+  public get isMultiValue(): boolean {
+    return [
+      SelectedProductSource.AllProducts,
+      SelectedProductSource.ReferenceUserProducts,
+      SelectedProductSource.ReferenceUserOrgs,
+      SelectedProductSource.ProductBundles
+    ].includes(this.orchestration.selectedView);
   }
 
   public get nRecipients(): number {
@@ -58,12 +71,13 @@ export class NewRequestRecipientsComponent implements OnDestroy {
   }
 
   public async openSidesheet(): Promise<void> {
-    const idList = MultiValue.FromString(this.orchestration.recipients.Column.GetValue()).GetValues();
+    const idList = MultiValue.FromString(this.orchestration.recipients?.Column.GetValue() || '').GetValues();
+    const title = this.isMultiValue ? '#LDS#Heading Select Recipients' : '#LDS#Heading Select Recipient';
     const response: FKAdvancedPickerResponse = await this.sidesheetService
       .open(FkAdvancedPickerComponent, {
-        title: await this.translateService.get('#LDS#Heading Select Recipients').toPromise(),
+        title: await this.translateService.instant(title),
         icon: 'user',
-        width: 'max(600px, 50%)',
+        width: calculateSidesheetWidth(),
         padding: '0px',
         disableClose: true,
         testId: 'new-requests-recipients-sidesheet',
@@ -71,17 +85,17 @@ export class NewRequestRecipientsComponent implements OnDestroy {
           displayValue: '',
           isRequired: true,
           fkRelations: this.recipientsApi.getFKRelations(),
-          isMultiValue: true,
+          isMultiValue: this.isMultiValue,
           idList,
         },
       })
       .afterClosed()
       .toPromise();
 
-    if (response && response?.candidates.length > 0) {
+    if (response && !!response?.candidates.length) {
       const recipients = {
-        DataValue: this.multiValueProvider.getMultiValue(response.candidates.map((v) => v.DataValue)),
-        DisplayValue: this.multiValueProvider.getMultiValue(response.candidates.map((v) => v.DisplayValue)),
+        DataValue: this.multiValueProvider.getMultiValue(response.candidates.map((v) => v.DataValue)) || '',
+        DisplayValue: this.multiValueProvider.getMultiValue(response.candidates.map((v) => v.DisplayValue)) || '',
       };
       await this.orchestration.setRecipients(recipients);
     }

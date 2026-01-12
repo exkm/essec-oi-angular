@@ -47,7 +47,7 @@
   </mat-card>
 
   <div class="loading-overlay" *ngIf="loadingState">
-    <mat-spinner></mat-spinner>
+    <mat-spinner class="imx-sprinner-tile"></mat-spinner>
   </div>
 </section>
 
@@ -62,9 +62,13 @@
   <div class="imx-flex-header">
     <div data-imx-identifier="tile-div-caption-container" class="imx-generic-tile-caption">
       <span data-imx-identifier="tile-div-image-container" *ngIf="showImageInHeader() && !showImageAsIconFont()">
-        <img data-imx-identifier="tile-image" [attr.src]="urlImage()" class="IconImage" />
+        <img data-imx-identifier="tile-image" [attr.src]="urlImage()" class="IconImage" alt="" />
       </span>
-      <div data-imx-identifier="tile-div-iconFont-container" *ngIf="showImageInHeader() && showImageAsIconFont()" class="imx-generic-tile-iconfont">
+      <div
+        data-imx-identifier="tile-div-iconFont-container"
+        *ngIf="showImageInHeader() && showImageAsIconFont()"
+        class="imx-generic-tile-iconfont"
+      >
         <span data-imx-identifier="tile-div-iconFont" [ngClass]="image"></span>
       </div>
       <h3 data-imx-identifier="tile-h3-caption" *ngIf="caption">
@@ -76,12 +80,26 @@
     </div>
     <ng-container *ngIf="!isLargeOverview() && !hideActionButton">
       <div class="imx-mobile-mobileonly">
-        <button mat-icon-button color="primary" [attr.data-imx-identifier]="'tile-button-explore-mobile-' + identifier" type="button" (click)="emitOnClick()">
+        <button
+          mat-icon-button
+          color="primary"
+          [attr.data-imx-identifier]="'tile-button-explore-mobile-' + identifier"
+          type="button"
+          (click)="emitOnClick()"
+        >
           <eui-icon icon="chevronright"></eui-icon>
         </button>
       </div>
       <div class="imx-mobile-nomobile">
-        <button mat-button color="primary" [attr.data-imx-identifier]="'tile-button-explore-nomobile-' + identifier" (click)="emitOnClick()">{{ actionText | translate }}</button>
+        <button
+          mat-button
+          class="imx-button-uppercase"
+          color="primary"
+          [attr.data-imx-identifier]="'tile-button-explore-nomobile-' + identifier"
+          (click)="emitOnClick()"
+        >
+          {{ actionText | translate }}
+        </button>
       </div>
     </ng-container>
   </div>

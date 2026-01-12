@@ -1,53 +1,55 @@
 # IT Shop
 
-## 1. New Request
-The starting point of the request life cycle is defined by the [`NewRequestComponent`](../components/NewRequestComponent.html). This component consists of several tab page:.
+## New request
 
-1. [`NewRequestProductComponent`](../components/NewRequestProductComponent.html): The main page shows the service items organized by service category.
-2. [`NewRequestPeerGroupComponent`](../components/NewRequestPeerGroupComponent.html): In this tab, the user can select recommended service items and organizational structures.
-3. [`NewRequestReferenceUserComponent`](../components/NewRequestReferenceUserComponent.html): The user can select service items and organizational structures by reference user here.
-4. [`NewRequestProductBundleComponent`](../components/NewRequestProductBundleComponent.html): The user can create requests based on a product bundle.
+The starting point of the request lifecycle is defined by the [`NewRequestComponent`](../src/lib/new-request/new-request.component.ts). This component consists of several tabs:
 
-## 2. Parameter Editor
+1. [`NewRequestProductComponent`](../src/lib/new-request/new-request-product/new-request-product.component.ts): Shows the products by service category.
+2. [`NewRequestPeerGroupComponent`](../src/lib/new-request/new-request-peer-group/new-request-peer-group.component.ts): Shows recommended products and organizational structures.
+3. [`NewRequestReferenceUserComponent`](../src/lib/new-request/new-request-reference-user/new-request-reference-user.component.ts): Shows service items and organizational structures of a specific reference user.
+4. [`NewRequestProductBundleComponent`](../src/lib/new-request/new-request-product-bundle/new-request-product-bundle.component.ts): Shows product bundles and their products. Users can request individual products from product bundles or whole product bundles.
 
-Service items can define request properties. These are handled using the [`ParameterDataService`](../injectables/ParameterDataService.html), which converts the data given by the server to editable parameter columns, that can be edited using the [`CartItemEditComponent`](../components/CartItemEditComponent.html).
+## Parameter editor
 
-## 3. Shopping Cart
-The entry point into the shopping cart is defined by the [`ShoppingCartComponent`](../components/ShoppingCartComponent.html). It contains a table that lists the cart items in the cart. The items can be edited, deleted and checked for validity. All sub components and services are part of the [`ShoppingCartModule`](../modules/ShoppingCartModule.html).
-Items in the cart can be moved to the Saved-for-later list and vice versa, this is handled by the [`ShoppingCartForLaterComponent`](../components/ShoppingCartForLaterComponent.html).
+Service items can define request properties. These are handled using the [`CartItemInteractiveService`](../src/lib/shopping-cart/cart-item-edit/cart-item-interactive.service.ts), which converts the data given by the server to editable parameter columns, that can be edited using the [`CartItemEditComponent`](../src/lib/shopping-cart/cart-item-edit/cart-item-edit.component.ts).
 
-## 4. Pending Requests
+## Shopping cart
 
-The next step in the workflow is the approval of items. The entry point for this is the [`ApprovalsComponent`](../components/ApprovalsComponent.html), which lists all the requests currently approvable by the user.
+The entry point into the shopping cart is defined by the [`ShoppingCartComponent`](../src/lib/shopping-cart/shopping-cart.component.ts). It contains a table that lists the products in the shopping cart. The products can be edited, removed and checked for validity. All sub components and services are part of the [`ShoppingCartModule`](../src/lib/shopping-cart/shopping-cart.module.ts).
+Products in the shopping cart can be moved to the Saved for Later list and vice versa. This is handled by the [`ShoppingCartForLaterComponent`](../src/lib/shopping-cart/shopping-cart-for-later/shopping-cart-for-later.component.ts).
 
-This also contains a sub component [`InquiriesComponent`](../components/InquiriesComponent.html) which lists inquiries for the user.
+## Pending requests
 
-All the sub components are part of the [`ApprovalsModule`](../modules/ApprovalsModule.html) which includes the components on the corresponding side sheet.
+The next step in the workflow is the approval of requests. The entry point for this is the [`ApprovalsComponent`](../src/lib/itshopapprove/approvals.component.ts), which lists all requests that can currently be approved by the user.
 
-## 5. Request History
+This also contains a sub component [`InquiriesComponent`](../src/lib/itshopapprove/inquiries/inquiries.component.ts) which lists request inquiries for the user.
 
-All requests visible for the current user are displayed by the [`RequestHistoryComponent`](../components/RequestHistoryComponent.html). The actions that the user can perform on these requests are implemented in the [`RequestActionService`](../injectables/RequestActionService.html).
+All the sub components are part of the [`ApprovalsModule`](../src/lib/itshopapprove/approvals.module.ts) which includes the components on the corresponding side sheet.
 
-## 6. Archived Requests
+## Request history
 
-Archived requests are requests that have been offloaded to the history database. These can be viewed using the [`ArchivedRequestsComponent`](../components/ArchivedRequestsComponent.html).
+All requests visible for the current user are displayed by the [`RequestHistoryComponent`](../src/lib/request-history/request-history.component.ts). The actions that the user can perform for these requests are implemented in the [`RequestActionService`](../src/lib/request-history/request-history.service.ts).
 
-## 7. Editors for Items
+## Archived requests
 
-### 7.1. Product Bundles
+Archived requests are requests that have been moved to the history database. These can be viewed using the [`ArchivedRequestsComponent`](../src/lib/archived-requests/archived-requests.component.ts).
 
-Product bundles can be edited using the [`ItshopPatternComponent`](../components/ItshopPatternComponent.html), defined in the [`ItshopPatternModule`](../modules/ItshopPatternModule.html).
+## Editors for items
 
-### 7.2. Service Categories
+### Product bundles
 
-The [`ServiceCategoriesModule`](../modules/ServiceCategoriesModule.html) contains the [`ServiceCategoriesComponent`](../components/ServiceCategoriesComponent.html). This component uses a [`DataTreeWrapperComponent`](../../qbm/components/DataTreeWrapperComponent.html) to show the service category structure of the IT shop.
+Product bundles can be edited using the [`ItshopPatternComponent`](../src/lib/itshop-pattern/itshop-pattern.component.ts), defined in the [`ItshopPatternModule`](../src/lib/itshop-pattern/itshop-pattern.module.ts).
 
-### 7.3. Service Items
+### Service categories
 
-The service item functionality is part of the [`ServiceItemsEditModule`](../modules/ServiceItemsEditModule.html). The entry point for this component is the ['ServiceItemsEditComponent'](../components/ServiceItemsEditComponent.html) which lists all available service items. Clicking on an item opens a [`ServiceItemsEditSidesheetComponent`](../components/ServiceItemsEditSidesheetComponent.html).
+The [`ServiceCategoriesModule`](../src/lib/service-categories/service-categories.module.ts) contains the [`ServiceCategoriesComponent`](../src/lib/service-categories/service-categories.component.ts). This component uses a [`DataTreeWrapperComponent`](../../qbm/src/lib/data-tree-wrapper/data-tree-wrapper.component.ts) to show the service category structure of the IT Shop.
 
-### 7.4. Workflow Editor
+### Service items
 
-The workflow editor is part of the [`ApprovalWorkFlowModule`](../modules/ApprovalWorkFlowModule.html). The entry point is the [`ApprovalWorkflowHomeComponent`](../components/ApprovalWorkflowHomeComponent.html).
+The service item functionality is part of the [`ServiceItemsEditModule`](../src/lib/service-items-edit/service-items-edit.module.ts). The entry point for this component is the [`ServiceItemsEditComponent`](../src/lib/service-items-edit/service-items-edit.component.ts) which lists all available service items. Clicking on an item opens a [`ServiceItemsEditSidesheetComponent`](../src/lib/service-items-edit/service-items-edit-sidesheet/service-items-edit-sidesheet.component.ts).
 
-The editing functionality is implemented in the [`ApprovalWorkflowEditComponent`](../components/ApprovalWorkflowEditComponent.html),
+### Approval workflow editor
+
+The approval workflow editor is part of the [`ApprovalWorkFlowModule`](../src/lib/approval-workflows/approval-workflows.module.ts). The entry point is the [`ApprovalWorkflowHomeComponent`](../src/lib/approval-workflows/approval-workflow-home/approval-workflow-home.component.ts).
+
+The editing functionality is implemented in the [`ApprovalWorkflowEditComponent`](../src/lib/approval-workflows/approval-workflow-edit/approval-workflow-edit.component.ts),

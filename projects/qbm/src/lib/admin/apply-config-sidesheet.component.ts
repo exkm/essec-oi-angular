@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,20 +24,26 @@
  *
  */
 
-import { Component } from "@angular/core";
-import { EuiSidesheetRef } from "@elemental-ui/core";
-import { ConfigService } from "./config.service";
+import { Component, OnInit } from '@angular/core';
+import { EuiSidesheetRef } from '@elemental-ui/core';
+import { ConfigService } from './config.service';
 
 @Component({
   templateUrl: './apply-config-sidesheet.component.html',
-  styleUrls: ['./apply-config-sidesheet.component.scss']
+  styleUrls: ['./apply-config-sidesheet.component.scss'],
 })
-export class ApplyConfigSidesheetComponent {
-
-  constructor(private readonly configSvc: ConfigService,
+export class ApplyConfigSidesheetComponent implements OnInit {
+  constructor(
+    private readonly configSvc: ConfigService,
     private readonly sideSheetRef: EuiSidesheetRef,
-  ) { 
+  ) {
     this.isGlobal = !configSvc.supportsLocalCustomization;
+  }
+
+  pendingChanges: (string | undefined)[][];
+
+  ngOnInit(): void {
+    this.pendingChanges = this.configSvc.getPendingChanges();
   }
 
   public isGlobal: boolean = false;
@@ -51,13 +57,11 @@ export class ApplyConfigSidesheetComponent {
     this.sideSheetRef.close();
   }
 
-  public LdsApplyLocally = '#LDS#Use this setting if you want to try configuration changes only on this server. The changes are reset when you restart the server.';
+  public LdsApplyLocally =
+    '#LDS#Use this setting if you want to try configuration changes only on this server. The changes are reset when you restart the server.';
 
-  public LdsApplyGlobally = '#LDS#Use this setting if you want to apply the configuration changes globally. The changes are stored in the global configuration file and distributed to all API servers.';
+  public LdsApplyGlobally =
+    '#LDS#Use this setting if you want to apply the configuration changes globally. The changes are stored in the global configuration file and distributed to all API servers.';
 
   public LdsApplyLocallyNotPossible = '#LDS#This option has been disabled by your administrator.';
-
-  public get pendingChanges(): string[][] {
-    return this.configSvc.getPendingChanges();
-  }
 }

@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,14 +24,13 @@
  *
  */
 
-import { Component, OnInit, OnDestroy } from '@angular/core';
-import { DomSanitizer, SafeStyle } from '@angular/platform-browser';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { Observable, Subject, Subscription, interval } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
 
-import { SystemStatusService } from './system-status.service';
-import { SystemStatusInformation } from './system-status-information.interface';
 import { ConfirmationService } from 'qbm';
+import { SystemStatusInformation } from './system-status-information.interface';
+import { SystemStatusService } from './system-status.service';
 
 @Component({
   templateUrl: './system-status.component.html',
@@ -45,27 +44,27 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
   public isAdmin = false;
 
   public get iconClassDb(): string {
-    return this.status == null ? this.cssClassError : this.status.IsDbSchedulerDisabled ? this.cssClassWarning : this.cssClassOk;
+    return !this.status ? this.cssClassError : this.status.IsDbSchedulerDisabled ? this.cssClassWarning : this.cssClassOk;
   }
 
   public get iconClassJob(): string {
-    return this.status == null ? this.cssClassError : this.status.IsJobServiceDisabled ? this.cssClassWarning : this.cssClassOk;
+    return !this.status ? this.cssClassError : this.status.IsJobServiceDisabled ? this.cssClassWarning : this.cssClassOk;
   }
 
   public get iconClassDbStatus(): string {
-    return this.status == null
+    return !this.status
       ? this.cssClassError
       : this.status.IsInMaintenanceMode || this.status.IsCompilationRequired
-      ? this.cssClassWarning
-      : this.cssClassOk;
+        ? this.cssClassWarning
+        : this.cssClassOk;
   }
 
   public get iconClassMaintenance(): string {
-    return this.status == null ? this.cssClassDbError : this.status.IsInMaintenanceMode ? this.cssClassDbWarning : this.cssClassDbOk;
+    return !this.status ? this.cssClassDbError : this.status.IsInMaintenanceMode ? this.cssClassDbWarning : this.cssClassDbOk;
   }
 
   public get iconClassUpdateStatus(): string {
-    return this.status == null ? this.cssClassDbError : this.status.IsCompilationRequired ? this.cssClassDbWarning : this.cssClassDbOk;
+    return !this.status ? this.cssClassDbError : this.status.IsCompilationRequired ? this.cssClassDbWarning : this.cssClassDbOk;
   }
 
   public get columns(): number {
@@ -89,7 +88,10 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
    */
   private subscriptions: Subscription[] = [];
 
-  constructor(private readonly statusService: SystemStatusService, private readonly confirmationService: ConfirmationService) {}
+  constructor(
+    private readonly statusService: SystemStatusService,
+    private readonly confirmationService: ConfirmationService,
+  ) {}
 
   public async ngOnInit(): Promise<void> {
     this.isAdmin = await this.statusService.isSystemAdmin();
@@ -136,11 +138,11 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
   }
 
   private changeIsJobServiceDisabled(): void {
-    const observer = this.statusService.setStatus(!this.status.IsJobServiceDisabled, this.status.IsDbSchedulerDisabled);
+    const observer = this.statusService.setStatus(!!!this.status.IsJobServiceDisabled, !!this.status.IsDbSchedulerDisabled);
     this.subscriptions.push(
       observer.subscribe((res) => {
         this.sub.next('foo');
-      })
+      }),
     );
   }
 
@@ -150,7 +152,7 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
     this.subscriptions.push(
       statusObserver.subscribe((res) => {
         this.status = res as SystemStatusInformation;
-      })
+      }),
     );
 
     this.sub.next('foo');
@@ -158,11 +160,11 @@ export class SystemStatusComponent implements OnInit, OnDestroy {
   }
 
   private changeIsDbServiceDisabled(): void {
-    const observer = this.statusService.setStatus(this.status.IsJobServiceDisabled, !this.status.IsDbSchedulerDisabled);
+    const observer = this.statusService.setStatus(!!this.status.IsJobServiceDisabled, !!!this.status.IsDbSchedulerDisabled);
     this.subscriptions.push(
       observer.subscribe((res) => {
         this.sub.next('foo');
-      })
+      }),
     );
   }
 }

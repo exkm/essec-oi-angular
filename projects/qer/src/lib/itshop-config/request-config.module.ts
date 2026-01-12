@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -36,6 +36,7 @@ import {
   ClassloggerService,
   DataSourceToolbarModule,
   DataTableModule,
+  DataViewModule,
   FkAdvancedPickerModule,
   HELP_CONTEXTUAL,
   HelpContextualModule,
@@ -47,6 +48,7 @@ import {
   SelectedElementsModule,
 } from 'qbm';
 
+import { MatTableModule } from '@angular/material/table';
 import { isShopAdmin, isShopStatistics } from '../admin/qer-permissions-helper';
 import { DynamicExclusionDialogModule } from '../dynamic-exclusion-dialog/dynamic-exclusion-dialog.module';
 import { ShopGuardService } from '../guards/shop-guard.service';
@@ -106,12 +108,17 @@ const routes: Routes = [
     JustificationModule,
     RouterModule.forChild(routes),
     HelpContextualModule,
+    MatTableModule,
+    DataViewModule,
   ],
   providers: [{ provide: CREATE_SHELF_TOKEN, useValue: RequestShelfSidesheetComponent }],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class RequestConfigModule {
-  constructor(private readonly menuService: MenuService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶︝ RequestConfigModule loaded');
     this.setupMenu();
   }
@@ -130,7 +137,7 @@ export class RequestConfigModule {
       }
 
       if (items.length === 0) {
-        return null;
+        return;
       }
       return {
         id: 'ROOT_Setup',

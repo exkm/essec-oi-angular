@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -133,7 +133,7 @@ const routes: Routes = [
   {
     path: 'SystemStatus',
     component: SystemStatusComponent,
-    canActivate: [RouteGuardService],
+    canActivate: [SystemStatusRouteGuardService],
     resolve: [RouteGuardService],
   },
   {
@@ -194,7 +194,7 @@ const routes: Routes = [
 ];
 
 @NgModule({
-  imports: [RouterModule.forRoot(routes, { useHash: true, relativeLinkResolution: 'legacy' })],
+  imports: [RouterModule.forRoot(routes, { useHash: true })],
   exports: [RouterModule],
 })
 export class AppRoutingModule {}

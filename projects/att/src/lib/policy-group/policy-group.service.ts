@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,27 +25,23 @@
  */
 
 import { Injectable } from '@angular/core';
-import { CollectionLoadParameters, EntityCollectionData, EntitySchema, ExtendedTypedEntityCollection } from 'imx-qbm-dbts';
-import { PortalAttestationPolicygroups, PolicyFilter } from 'imx-api-att';
-import { ApiService } from '../api.service';
 import { EuiLoadingService } from '@elemental-ui/core';
-import { OverlayRef } from '@angular/cdk/overlay';
+import { PolicyFilter, PortalAttestationPolicygroups } from '@imx-modules/imx-api-att';
+import { CollectionLoadParameters, EntityCollectionData, EntitySchema, ExtendedTypedEntityCollection } from '@imx-modules/imx-qbm-dbts';
 import { TranslateService } from '@ngx-translate/core';
-import { ClassloggerService } from 'qbm';
+import { AppConfigService, ClassloggerService } from 'qbm';
+import { ApiService } from '../api.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PolicyGroupService {
-  public abortController = new AbortController();
-
-  private busyIndicator: OverlayRef;
-
   constructor(
     private api: ApiService,
     private busyService: EuiLoadingService,
     private readonly translator: TranslateService,
-    private readonly logger: ClassloggerService
+    private readonly config: AppConfigService,
+    private readonly logger: ClassloggerService,
   ) {}
 
   public get AttestationPolicyGroupSchema(): EntitySchema {
@@ -53,14 +49,14 @@ export class PolicyGroupService {
   }
 
   public async get(parameters: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<PortalAttestationPolicygroups, unknown>> {
-    return this.api.typedClient.PortalAttestationPolicygroups.Get(parameters, { signal: this.abortController.signal });
+    return this.api.typedClient.PortalAttestationPolicygroups.Get(parameters);
   }
 
   public async deleteAttestationPolicyGroup(uidAttestationpolicygroup: string): Promise<EntityCollectionData> {
     return this.api.client.portal_attestation_policygroups_delete(uidAttestationpolicygroup);
   }
 
-  public async getPolicyGroupEdit(uid: string): Promise<ExtendedTypedEntityCollection<PortalAttestationPolicygroups, {}>> {
+  public async getPolicyGroupEdit(uid: string): Promise<ExtendedTypedEntityCollection<PortalAttestationPolicygroups, unknown>> {
     return this.api.typedClient.PortalAttestationPolicygroupsInteractive.Get_byid(uid);
   }
 
@@ -76,7 +72,7 @@ export class PolicyGroupService {
   public async copyPropertiesFrom(
     entity: PortalAttestationPolicygroups,
     reference: PortalAttestationPolicygroups,
-    filter: PolicyFilter
+    filter?: PolicyFilter,
   ): Promise<void> {
     for (const key in this.api.typedClient.PortalAttestationPolicyEditInteractive.GetSchema().Columns) {
       if (!key.startsWith('__') && entity[key].GetMetadata().CanEdit()) {
@@ -95,7 +91,7 @@ export class PolicyGroupService {
   }
 
   public async getPolicyGroups(
-    parameters: CollectionLoadParameters
+    parameters: CollectionLoadParameters,
   ): Promise<ExtendedTypedEntityCollection<PortalAttestationPolicygroups, {}>> {
     const collection = await this.api.typedClient.PortalAttestationPolicygroups.Get(parameters);
     return {
@@ -105,22 +101,12 @@ export class PolicyGroupService {
     };
   }
   public handleOpenLoader(): void {
-    if (!this.busyIndicator) {
-      setTimeout(() => (this.busyIndicator = this.busyService.show()));
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
     }
   }
 
   public handleCloseLoader(): void {
-    if (this.busyIndicator) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
-    }
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
+    this.busyService.hide();
   }
 }

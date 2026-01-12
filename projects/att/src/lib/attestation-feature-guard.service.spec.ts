@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -39,13 +39,12 @@ describe('AttestationFeatureGuardService', () => {
     },
   };
 
-  const cacheServiceStub = {
-    buildCache: jasmine.createSpy('buildCache').and.returnValue(Promise.resolve(true))
+  const routeGuardServiceStub = {
+    canActivate: jasmine.createSpy('canActivate').and.returnValue(Promise.resolve(true)),
   };
 
-
-  const routeGuardServiceStub = {
-    canActivate: jasmine.createSpy('canActivate').and.returnValue(Promise.resolve(true))
+  const cacheServiceStub = {
+    buildCache: jasmine.createSpy('buildCache').and.returnValue(Promise.resolve(true)),
   };
 
   beforeEach(() => {
@@ -58,11 +57,7 @@ describe('AttestationFeatureGuardService', () => {
         },
         {
           provide: RouteGuardService,
-          useValue: routeGuardServiceStub
-        },
-        {
-          provide: CacheService,
-          useValue: cacheServiceStub
+          useValue: routeGuardServiceStub,
         },
         {
           provide: AppConfigService,
@@ -71,11 +66,15 @@ describe('AttestationFeatureGuardService', () => {
               Title: '',
               routeConfig: {
                 start: 'dashboard',
-                login: ''
-              }
-            }
-          }
-        }
+                login: '',
+              },
+            },
+          },
+        },
+        {
+          provide: CacheService,
+          useValue: cacheServiceStub,
+        },
       ],
     });
     service = TestBed.inject(AttestationFeatureGuardService);

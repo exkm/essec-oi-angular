@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -32,12 +32,12 @@ import {
   PortalShopServiceitems,
   QerProjectConfig,
   RequestableProductForPerson,
-} from 'imx-api-qer';
-import { MultiValue, ValueStruct } from 'imx-qbm-dbts';
+} from '@imx-modules/imx-api-qer';
+import { MultiValue, ValueStruct } from '@imx-modules/imx-qbm-dbts';
 
 import { EuiLoadingService, EuiSidesheetService } from '@elemental-ui/core';
 import { TranslateService } from '@ngx-translate/core';
-import { SnackBarService } from 'qbm';
+import { SnackBarService, calculateSidesheetWidth } from 'qbm';
 import { ShelfService } from '../itshop/shelf.service';
 import { PatternItemService } from '../pattern-item-list/pattern-item.service';
 import { DependencyService } from '../product-selection/optional-items-sidesheet/dependency.service';
@@ -73,8 +73,8 @@ export class NewRequestAddToCartService {
     private readonly shelfService: ShelfService,
     private readonly snackbar: SnackBarService,
     private readonly sidesheetService: EuiSidesheetService,
+    private readonly userModelService: UserModelService,
     private readonly translate: TranslateService,
-    private readonly userModelService: UserModelService
   ) {}
 
   public async addItemsToCart(): Promise<void> {
@@ -131,49 +131,56 @@ export class NewRequestAddToCartService {
   private async addRequestablesToCart(requestableProductForPerson: RequestableProductForPerson[]): Promise<void> {
     if (requestableProductForPerson && requestableProductForPerson.length > 0) {
       const hasItems = await this.shelfService.setShops(requestableProductForPerson);
-      if (hasItems) {
-        setTimeout(() => this.busyIndicator.show());
-        try {
-          this.copyShopInfoForDups(requestableProductForPerson);
-          const items = requestableProductForPerson.filter((item) => item.UidITShopOrg?.length > 0);
-          this.possibleItems = items.length;
-          this.savedItems = await this.cartItemsProvider.addItems(items);
-        } finally {
-          setTimeout(() => this.busyIndicator.hide());
-        }
+      if (!hasItems) {
+        // We couldn't set the shop for some reason, force the success state to not pop by setting saved = 0, possible /= 0
+        this.savedItems = 0;
+        this.possibleItems = requestableProductForPerson.length;
+        return;
+      }
+      if (this.busyIndicator.overlayRefs.length === 0) {
+        this.busyIndicator.show();
+      }
+      try {
+        this.copyShopInfoForDups(requestableProductForPerson);
+        const items = requestableProductForPerson.filter((item) => !!item.UidITShopOrg?.length);
+        const itemResult = await this.cartItemsProvider.addItems(items);
+        this.possibleItems = itemResult.possibleItems;
+        this.savedItems = itemResult.savedItems;
+      } finally {
+        this.busyIndicator.hide();
       }
     }
   }
 
   private async addOrgsToCart(): Promise<void> {
     const roles = this.selectionService.selectedProducts.filter(
-      (x) => x.source === SelectedProductSource.PeerGroupOrgs || x.source === SelectedProductSource.ReferenceUserOrgs
+      (x) => x.source === SelectedProductSource.PeerGroupOrgs || x.source === SelectedProductSource.ReferenceUserOrgs,
     );
     if (roles && roles.length > 0) {
       const recipientsWrapper = new RecipientsWrapper(this.orchestration.recipients);
-      setTimeout(() => this.busyIndicator.show());
+      this.showBusyIndicator();
       try {
         const orgs = roles.map((x) => x.item) as PortalItshopPeergroupMemberships[];
         await this.cartItemsProvider.addItemsFromRoles(
           orgs.map((item) => item.XObjectKey.value),
-          recipientsWrapper?.uids
+          recipientsWrapper?.uids,
         );
         this.possibleItems = roles.length;
         this.savedItems = roles.length;
       } finally {
-        setTimeout(() => this.busyIndicator.hide());
+        this.busyIndicator.hide();
       }
     }
   }
 
   private async createRequestableProductsFromServiceItems(
-    recipients: ValueStruct<string>[]
+    recipients: ValueStruct<string>[],
   ): Promise<RequestableProductForPerson[] | undefined> {
     const requests = this.selectionService.selectedProducts.filter(
       (x) =>
         x.source === SelectedProductSource.AllProducts ||
         x.source === SelectedProductSource.PeerGroupProducts ||
-        x.source === SelectedProductSource.ReferenceUserProducts
+        x.source === SelectedProductSource.ReferenceUserProducts,
     );
 
     let serviceItemsForPersons: RequestableProductForPerson[] = [];
@@ -191,11 +198,11 @@ export class NewRequestAddToCartService {
         }
       }
 
-      setTimeout(() => this.busyIndicator.show());
+      this.showBusyIndicator();
       try {
         serviceItemsForPersons = this.serviceItemsProvider.getServiceItemsForPersons(serviceItems, recipients);
       } finally {
-        setTimeout(() => this.busyIndicator.hide());
+        this.busyIndicator.hide();
       }
     }
     return serviceItemsForPersons.concat(...optionalItemsForPersons);
@@ -206,12 +213,17 @@ export class NewRequestAddToCartService {
     let productBundleItems: PortalItshopPatternRequestable[] = [];
     let productBundleItemsForPersons: RequestableProductForPerson[] = [];
     if (requests && requests.length > 0) {
-      setTimeout(() => this.busyIndicator.show());
+      this.showBusyIndicator();
       try {
         productBundleItems = requests.map((x) => x.item) as PortalItshopPatternRequestable[];
-        productBundleItemsForPersons = await this.patternItemsService.getPatternItemsForPersons(productBundleItems, recipients, null, true);
+        productBundleItemsForPersons = await this.patternItemsService.getPatternItemsForPersons(
+          productBundleItems,
+          recipients,
+          undefined,
+          true,
+        );
       } finally {
-        setTimeout(() => this.busyIndicator.hide());
+        this.busyIndicator.hide();
       }
     }
     return productBundleItemsForPersons;
@@ -219,12 +231,12 @@ export class NewRequestAddToCartService {
 
   private async openOptionalSideSheet(serviceItems: PortalShopServiceitems[]): Promise<RequestableProductForPerson[] | undefined> {
     const serviceItemTree = await this.optionalItemsService.checkForOptionalTree(serviceItems, this.orchestration.recipients);
-    if (serviceItemTree?.totalOptional > 0) {
+    if (!!serviceItemTree?.totalOptional) {
       const selectedOptionalOrder: ServiceItemOrder = await this.sidesheetService
         .open(OptionalItemsSidesheetComponent, {
           title: await this.translate.get('#LDS#Heading Request Optional Products').toPromise(),
           padding: '0px',
-          width: 'max(700px, 60%)',
+          width: calculateSidesheetWidth(1000),
           testId: 'optional-items-sidesheet',
           disableClose: true,
           data: {
@@ -235,7 +247,7 @@ export class NewRequestAddToCartService {
         .afterClosed()
         .toPromise();
       if (selectedOptionalOrder) {
-        return selectedOptionalOrder.requestables;
+        return selectedOptionalOrder.requestables || [];
       } else {
         return undefined;
       }
@@ -258,10 +270,17 @@ export class NewRequestAddToCartService {
       // Loop over all items that have an ITShop, get any service items that match its uid and also have no itshop set yet, and set them
       serviceItemsForPersons
         .filter(
-          (item) => !item.UidITShopOrg && item.UidAccProduct === itemWithItShop.UidAccProduct && item.UidPerson === itemWithItShop.UidPerson
+          (item) =>
+            !item.UidITShopOrg && item.UidAccProduct === itemWithItShop.UidAccProduct && item.UidPerson === itemWithItShop.UidPerson,
         )
         .forEach((item) => (item.UidITShopOrg = itemWithItShop.UidITShopOrg));
     });
     return;
+  }
+
+  private showBusyIndicator(): void {
+    if (this.busyIndicator.overlayRefs.length === 0) {
+      this.busyIndicator.show();
+    }
   }
 }

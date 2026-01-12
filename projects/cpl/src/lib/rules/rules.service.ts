@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,11 +24,9 @@
  *
  */
 
-import { OverlayRef } from '@angular/cdk/overlay';
 import { Injectable } from '@angular/core';
 import { EuiLoadingService } from '@elemental-ui/core';
-import { ComplianceFeatureConfig, PortalRules, V2ApiClientMethodFactory } from 'imx-api-cpl';
-import {} from 'imx-api-cpl';
+import { ComplianceFeatureConfig, PortalRules, V2ApiClientMethodFactory } from '@imx-modules/imx-api-cpl';
 import {
   CollectionLoadParameters,
   DataModel,
@@ -37,7 +35,7 @@ import {
   ExtendedTypedEntityCollection,
   MethodDefinition,
   MethodDescriptor,
-} from 'imx-qbm-dbts';
+} from '@imx-modules/imx-qbm-dbts';
 import { AppConfigService, DataSourceToolbarExportMethod } from 'qbm';
 import { ApiService } from '../api.service';
 
@@ -45,11 +43,11 @@ import { ApiService } from '../api.service';
   providedIn: 'root',
 })
 export class RulesService {
-  public abortController = new AbortController();
-
-  private busyIndicator: OverlayRef;
-
-  constructor(private apiservice: ApiService, private busyService: EuiLoadingService, private appConfig: AppConfigService) {}
+  constructor(
+    private apiservice: ApiService,
+    private busyService: EuiLoadingService,
+    private appConfig: AppConfigService,
+  ) {}
 
   public get ruleSchema(): EntitySchema {
     return this.apiservice.typedClient.PortalRules.GetSchema();
@@ -59,19 +57,22 @@ export class RulesService {
     return this.apiservice.client.portal_compliance_config_get();
   }
 
-  public async getRules(parameter?: CollectionLoadParameters): Promise<ExtendedTypedEntityCollection<PortalRules, unknown>> {
-    return this.apiservice.typedClient.PortalRules.Get(parameter, { signal: this.abortController.signal });
+  public async getRules(
+    parameter?: CollectionLoadParameters,
+    signal?: AbortSignal,
+  ): Promise<ExtendedTypedEntityCollection<PortalRules, unknown>> {
+    return this.apiservice.typedClient.PortalRules.Get(parameter, { signal });
   }
 
-  public exportRules(parameter: CollectionLoadParameters): DataSourceToolbarExportMethod {
+  public exportRules(): DataSourceToolbarExportMethod {
     const factory = new V2ApiClientMethodFactory();
     return {
-      getMethod: (withProperties: string, PageSize?: number) => {
+      getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
         let method: MethodDescriptor<EntityCollectionData>;
         if (PageSize) {
-          method = factory.portal_rules_get({ ...parameter, withProperties, PageSize, StartIndex: 0 });
+          method = factory.portal_rules_get({ ...navigationState, withProperties, PageSize, StartIndex: 0 });
         } else {
-          method = factory.portal_rules_get({ ...parameter, withProperties });
+          method = factory.portal_rules_get({ ...navigationState, withProperties });
         }
         return new MethodDefinition(method);
       },
@@ -92,22 +93,12 @@ export class RulesService {
   }
 
   public handleOpenLoader(): void {
-    if (!this.busyIndicator) {
-      this.busyIndicator = this.busyService.show();
+    if (this.busyService.overlayRefs.length === 0) {
+      this.busyService.show();
     }
   }
 
   public handleCloseLoader(): void {
-    if (this.busyIndicator) {
-      setTimeout(() => {
-        this.busyService.hide(this.busyIndicator);
-        this.busyIndicator = undefined;
-      });
-    }
-  }
-
-  public abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
+    this.busyService.hide();
   }
 }

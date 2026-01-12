@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,9 +27,9 @@
 import { Injectable } from '@angular/core';
 import { Route, Router } from '@angular/router';
 
-import { ProjectConfig } from 'imx-api-qbm';
-import { UnsConfig } from 'imx-api-tsb';
-import { CachedPromise } from 'imx-qbm-dbts';
+import { ProjectConfig } from '@imx-modules/imx-api-qbm';
+import { UnsConfig } from '@imx-modules/imx-api-tsb';
+import { CachedPromise } from '@imx-modules/imx-qbm-dbts';
 import { CacheService, DynamicMethodService, ExtService, HELP_CONTEXTUAL, MenuService, TabItem } from 'qbm';
 import {
   DataExplorerRegistryService,
@@ -59,7 +59,7 @@ export class InitService {
     private readonly menuService: MenuService,
     private readonly extService: ExtService,
     private readonly cacheService: CacheService,
-    private readonly myResponsibilitiesRegistryService: MyResponsibilitiesRegistryService
+    private readonly myResponsibilitiesRegistryService: MyResponsibilitiesRegistryService,
   ) {}
 
   public async onInit(routes: Route[]): Promise<void> {
@@ -68,9 +68,10 @@ export class InitService {
     this.extService.register('identityReportsManager', {
       instance: ReportButtonExtComponent,
       inputData: {
-        caption: '#LDS#Download report on user accounts of identities you are directly responsible for',
+        caption: '#LDS#View user accounts of identities you are directly responsible for',
       },
     });
+
     this.extService.register('identityAssignment', {
       instance: AccountsExtComponent,
       inputData: {
@@ -121,7 +122,7 @@ export class InitService {
           icon: 'usergroup',
           contextId: HELP_CONTEXTUAL.DataExplorerGroups,
         };
-      }
+      },
     );
 
     this.entlTypeService.Register(async () => [
@@ -140,10 +141,20 @@ export class InitService {
   private async loadUnsTypes(): Promise<IRequestableEntitlementType[]> {
     const config = await this.cachedUnsConfig.get();
     const types: IRequestableEntitlementType[] = [];
+    if (!config.ShopAssign) {
+      return types;
+    }
     for (const key of Object.keys(config.ShopAssign)) {
-      types.push(
-        new RequestableEntitlementType(key, this.tsbApiService.apiClient, config.ShopAssign[key].GroupColumnName, this.dynamicMethodService)
-      );
+      if (config.ShopAssign[key]?.GroupColumnName) {
+        types.push(
+          new RequestableEntitlementType(
+            key,
+            this.tsbApiService.apiClient,
+            config.ShopAssign[key].GroupColumnName!,
+            this.dynamicMethodService,
+          ),
+        );
+      }
     }
     return types;
   }
@@ -160,7 +171,7 @@ export class InitService {
     this.menuService.addMenuFactories(
       (preProps: string[], __: string[]) => {
         if (!preProps.includes('ITSHOP')) {
-          return null;
+          return undefined;
         }
 
         return {
@@ -179,7 +190,7 @@ export class InitService {
       },
       (preProps: string[], features: string[], projectConfig: ProjectConfig, groups: string[]) => {
         if (!preProps.includes('ITSHOP') || !isTsbNameSpaceAdminBase(groups)) {
-          return null;
+          return undefined;
         }
 
         return {
@@ -195,7 +206,7 @@ export class InitService {
             },
           ],
         };
-      }
+      },
     );
   }
 }

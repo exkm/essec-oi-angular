@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,6 +27,7 @@
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
+import { MatTableModule } from '@angular/material/table';
 import { RouterModule, Routes } from '@angular/router';
 import { EuiCoreModule, EuiMaterialModule } from '@elemental-ui/core';
 import { TranslateModule } from '@ngx-translate/core';
@@ -35,6 +36,7 @@ import {
   ClassloggerService,
   DataSourceToolbarModule,
   DataTableModule,
+  DataViewModule,
   HELP_CONTEXTUAL,
   HelpContextualModule,
   MenuItem,
@@ -68,11 +70,16 @@ const routes: Routes = [
     EuiMaterialModule,
     ReactiveFormsModule,
     HelpContextualModule,
+    MatTableModule,
+    DataViewModule,
   ],
   exports: [RiskConfigComponent],
 })
 export class RiskConfigModule {
-  constructor(private readonly menuService: MenuService, logger: ClassloggerService) {
+  constructor(
+    private readonly menuService: MenuService,
+    logger: ClassloggerService,
+  ) {
     logger.info(this, '▶️ RiskConfigModule loaded');
     this.setupMenu();
   }
@@ -91,7 +98,7 @@ export class RiskConfigModule {
       }
 
       if (items.length === 0) {
-        return null;
+        return;
       }
       return {
         id: 'ROOT_Setup',

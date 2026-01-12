@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -25,7 +25,7 @@
  */
 
 import { ErrorHandler, Injectable } from '@angular/core';
-import { ActivatedRouteSnapshot, CanActivate, CanDeactivate, Router, RouterStateSnapshot } from '@angular/router';
+import { ActivatedRouteSnapshot, Router, RouterStateSnapshot } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 
 import { AppConfigService } from '../appConfig/appConfig.service';
@@ -41,11 +41,11 @@ import { ComponentCanDeactivate } from './component-can-deactivate.interface';
 @Injectable({
   providedIn: 'root',
 })
-export class RouteGuardService implements CanActivate, CanDeactivate<ComponentCanDeactivate> {
+export class RouteGuardService {
   private confirmLeaveTitle = '';
   private confirmLeaveMessage = '';
   private isLoggedIn: boolean;
-  private lastRoute: ActivatedRouteSnapshot;
+  private lastRoute: ActivatedRouteSnapshot | undefined;
 
   constructor(
     private readonly config: AppConfigService,
@@ -57,7 +57,7 @@ export class RouteGuardService implements CanActivate, CanDeactivate<ComponentCa
     private readonly logger: ClassloggerService,
     private readonly authentication: AuthenticationService,
     private readonly storage: StorageService,
-    readonly translation: TranslateService
+    readonly translation: TranslateService,
   ) {
     translation.get('#LDS#Heading Cancel Editing').subscribe((value: string) => (this.confirmLeaveTitle = value));
 
@@ -65,7 +65,9 @@ export class RouteGuardService implements CanActivate, CanDeactivate<ComponentCa
       .get('#LDS#You have unsaved changes. Are you sure you want to cancel editing and discard your changes?')
       .subscribe((value: string) => (this.confirmLeaveMessage = value));
 
-    this.authentication.onSessionResponse.subscribe((sessionState) => (this.isLoggedIn = sessionState && sessionState.IsLoggedIn));
+    this.authentication.onSessionResponse.subscribe(
+      (sessionState) => (this.isLoggedIn = (sessionState && sessionState.IsLoggedIn) ?? false),
+    );
   }
 
   public async canActivate(route: ActivatedRouteSnapshot, state?: RouterStateSnapshot): Promise<boolean> {
@@ -91,9 +93,9 @@ export class RouteGuardService implements CanActivate, CanDeactivate<ComponentCa
     }
 
     this.lastRoute = route;
-    this.storage.lastUrl = state?.url;
+    this.storage.lastUrl = state?.url ?? '';
 
-    await this.router.navigate([this.config.Config.routeConfig.login], { queryParams: {} });
+    await this.router.navigate([this.config.Config.routeConfig?.login], { queryParams: {} });
     return false;
   }
 
@@ -136,7 +138,8 @@ export class RouteGuardService implements CanActivate, CanDeactivate<ComponentCa
 
       if ((paramsContainsOAuth && this.oauthService.hasRequiredOAuthParameter(oAuthQueryParams)) || lastLocation) {
         this.logger.debug(this, 'resolve - navigate - queryParamsHandler', queryParamsHandler);
-        let navigationUrl = this.router.parseUrl(queryParamsHandler.path || this.config.Config.routeConfig.start);
+
+        let navigationUrl = this.router.parseUrl(queryParamsHandler.path || this.config.Config.routeConfig?.start || '');
         navigationUrl.queryParams = queryParamsHandler.GetQueryParameters((name) => !this.oauthService.IsOAuthParameter(name)) || {};
         this.router.navigateByUrl(navigationUrl);
       }

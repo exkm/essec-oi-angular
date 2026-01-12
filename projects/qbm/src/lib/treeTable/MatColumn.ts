@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,22 +24,9 @@
  *
  */
 
-import {
-  Component,
-  Input,
-  OnDestroy,
-  OnInit,
-  Optional,
-  ViewChild,
-  ContentChild,
-  TemplateRef,
-  ElementRef,
-  Output,
-  EventEmitter,
-} from '@angular/core';
+import { Component, ContentChild, EventEmitter, Input, OnDestroy, OnInit, Optional, Output, TemplateRef, ViewChild } from '@angular/core';
 import { MatSortHeader } from '@angular/material/sort';
 import { MatColumnDef, MatTable } from '@angular/material/table';
-import { DomSanitizer, SafeStyle } from '@angular/platform-browser';
 import { ImxExpandableItem } from './imx-data-source';
 
 @Component({
@@ -65,8 +52,8 @@ export class ImxMatColumnComponent<T> implements OnDestroy, OnInit {
 
   @ViewChild(MatSortHeader) public sortHeader: MatSortHeader;
 
-  @ContentChild('imxCellTemplate', { static: true }) public cellTemplate: TemplateRef<ElementRef>;
-  @ContentChild('imxHeaderTemplate', { static: true }) public headerTemplate: TemplateRef<ElementRef>;
+  @ContentChild('imxCellTemplate', { static: true }) public cellTemplate: TemplateRef<any>;
+  @ContentChild('imxHeaderTemplate', { static: true }) public headerTemplate: TemplateRef<any>;
 
   @Input() public class = 'imx-normalCell';
   @Output() public itemExpanded = new EventEmitter<ImxExpandableItem<T>>();
@@ -77,7 +64,9 @@ export class ImxMatColumnComponent<T> implements OnDestroy, OnInit {
 
   private name: string;
 
-  constructor(private sanitizer: DomSanitizer, @Optional() public table: MatTable<any>) {}
+  constructor(
+    @Optional() public table: MatTable<any>,
+  ) {}
 
   public ButtonClass(data: ImxExpandableItem<T>): string {
     if (data.data == null) {
@@ -87,12 +76,12 @@ export class ImxMatColumnComponent<T> implements OnDestroy, OnInit {
     return !res
       ? 'imx-small-right-margin k-sprite'
       : data.isExpanded
-      ? 'imx-small-right-margin cux-icon cux-icon--caret-down' // TODO replace cux-icon (TFS 806274)
-      : 'imx-small-right-margin cux-icon cux-icon--caret-right'; // TODO replace cux-icon (TFS 806274)
+        ? 'imx-small-right-margin cux-icon cux-icon--caret-down' // TODO replace cux-icon (TFS 806274)
+        : 'imx-small-right-margin cux-icon cux-icon--caret-right'; // TODO replace cux-icon (TFS 806274)
   }
 
   public getMargin(data: any): string {
-    return (20 * (data.level ? data.level : 0.0)).toString() + 'px';
+    return (20 * (data.level ? data.level : 0)).toString() + 'px';
   }
 
   public ngOnInit(): void {

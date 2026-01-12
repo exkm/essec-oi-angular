@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -26,10 +26,10 @@
 
 import { Injectable } from '@angular/core';
 import { Route, Router } from '@angular/router';
-import { RoleExtendedDataWrite } from 'imx-api-qer';
+import { RoleExtendedDataWrite } from '@imx-modules/imx-api-qer';
 
-import { ProjectConfig } from 'imx-api-qbm';
-import { PortalAdminRoleEset, PortalPersonRolemembershipsEset, PortalRespEset, V2ApiClientMethodFactory } from 'imx-api-rms';
+import { ProjectConfig } from '@imx-modules/imx-api-qbm';
+import { PortalAdminRoleEset, PortalPersonRolemembershipsEset, PortalRespEset, V2ApiClientMethodFactory } from '@imx-modules/imx-api-rms';
 import {
   CollectionLoadParameters,
   EntityCollectionData,
@@ -39,12 +39,13 @@ import {
   MethodDescriptor,
   TypedEntity,
   WriteExtTypedEntity,
-} from 'imx-qbm-dbts';
-import { DynamicMethodService, HELP_CONTEXTUAL, ImxTranslationProviderService, MenuService, imx_SessionService } from 'qbm';
+} from '@imx-modules/imx-qbm-dbts';
+import { HELP_CONTEXTUAL, ImxTranslationProviderService, MenuService, imx_SessionService } from 'qbm';
 import {
   DataExplorerRegistryService,
   IdentityRoleMembershipsService,
   MyResponsibilitiesRegistryService,
+  QerPermissionsService,
   RoleService,
   RolesOverviewComponent,
   isAuditor,
@@ -59,7 +60,6 @@ import { RmsApiService } from './rms-api-client.service';
 @Injectable({ providedIn: 'root' })
 export class InitService {
   private esetTag = 'ESet';
-  private abortController = new AbortController();
 
   constructor(
     private readonly router: Router,
@@ -70,21 +70,22 @@ export class InitService {
     private readonly menuService: MenuService,
     private readonly roleService: RoleService,
     private readonly identityRoleMembershipService: IdentityRoleMembershipsService,
-    private readonly myResponsibilitiesRegistryService: MyResponsibilitiesRegistryService
+    private readonly myResponsibilitiesRegistryService: MyResponsibilitiesRegistryService,
+    private readonly qerPermissionsService: QerPermissionsService,
   ) {}
 
   public onInit(routes: Route[]): void {
     this.addRoutes(routes);
 
     // wrapper class for interactive methods
-    // tslint:disable-next-line: max-classes-per-file
+    // eslint-disable-next-line max-classes-per-file
     class ApiWrapper {
       constructor(
         private getByIdApi: {
           GetSchema(): EntitySchema;
           Get_byid(id: string): Promise<ExtendedTypedEntityCollection<TypedEntity, unknown>>;
           Get?(): Promise<ExtendedTypedEntityCollection<PortalAdminRoleEset, unknown>>;
-        }
+        },
       ) {}
 
       public async Get(): Promise<ExtendedTypedEntityCollection<WriteExtTypedEntity<RoleExtendedDataWrite>, unknown>> {
@@ -121,39 +122,35 @@ export class InitService {
       resp: this.api.typedClient.PortalRespEset,
       adminType: PortalAdminRoleEset,
       admin: {
-        get: async (parameter: any) => {
-          if (parameter?.search !== undefined) {
-            // abort the request only while searching
-            this.abortCall();
-          }
-          return this.api.client.portal_admin_role_eset_get(
-            {
-              OrderBy: parameter.OrderBy,
-              StartIndex: parameter.StartIndex,
-              PageSize: parameter.PageSize,
-              filter: parameter.filter,
-              search: parameter.search,
-              risk: parameter.risk,
-              esettype: parameter.esettype,
-              withProperties: parameter.withProperties,
-            },
-            { signal: this.abortController.signal }
-          );
-        },
+        get: async (parameter: any) =>
+          this.api.client.portal_admin_role_eset_get({
+            OrderBy: parameter.OrderBy,
+            StartIndex: parameter.StartIndex,
+            PageSize: parameter.PageSize,
+            filter: parameter.filter,
+            search: parameter.search,
+            risk: parameter.risk,
+            esettype: parameter.esettype,
+            withProperties: parameter.withProperties,
+          }),
       },
       adminSchema: this.api.typedClient.PortalAdminRoleEset.GetSchema(),
       dataModel: new EsetDataModel(this.api),
-      respCanCreate: false,
-      adminCanCreate: true,
+      adminCanCreate: async () => {
+        return (await this.api.client.portal_roles_config_systemroles_get()).EnableNewESet;
+      },
+      respCanCreate: async () => {
+        return (await this.api.client.portal_roles_config_systemroles_get()).EnableNewESet;
+      },
       interactiveResp: new ApiWrapper(this.api.typedClient.PortalRespEsetInteractive),
       interactiveAdmin: new ApiWrapper(this.api.typedClient.PortalAdminRoleEsetInteractive),
       entitlements: new EsetEntitlements(this.api, this.translator),
       membership: new EsetMembership(this.api, this.session, this.translator),
       canUseRecommendations: true,
-      exportMethod: (navigationState: CollectionLoadParameters, isAdmin: boolean) => {
+      exportMethod: (isAdmin: boolean) => {
         const factory = new V2ApiClientMethodFactory();
         return {
-          getMethod: (withProperties: string, PageSize?: number) => {
+          getMethod: (withProperties: string, navigationState: CollectionLoadParameters, PageSize?: number) => {
             let method: MethodDescriptor<EntityCollectionData>;
             if (PageSize) {
               method = isAdmin
@@ -173,6 +170,11 @@ export class InitService {
         createHeading: '#LDS#Heading Create System Role',
         editHeading: '#LDS#Heading Edit System Role',
         createSnackbar: '#LDS#The system role has been successfully created.',
+      },
+      adminHelpContextId: HELP_CONTEXTUAL.DataExplorerSystemRolesRoleEntitlements,
+      respHelpContextId: HELP_CONTEXTUAL.MyResponsibilitiesSystemRolesRoleEntitlements,
+      canEdit: () => {
+        return this.qerPermissionsService.isRoleAdmin();
       },
     });
 
@@ -194,7 +196,7 @@ export class InitService {
     this.dataExplorerRegistryService.registerFactory(
       (preProps: string[], features: string[], projectConfig: ProjectConfig, groups: string[]) => {
         if (!isRoleAdmin(features) && !isRoleStatistics(features) && !isAuditor(groups)) {
-          return;
+          return undefined;
         }
         return {
           instance: RolesOverviewComponent,
@@ -207,7 +209,7 @@ export class InitService {
           name: 'systemroles',
           caption: '#LDS#Menu Entry System roles',
         };
-      }
+      },
     );
 
     this.myResponsibilitiesRegistryService.registerFactory((preProps: string[], features: string[]) => ({
@@ -226,7 +228,7 @@ export class InitService {
   private setupMenu(): void {
     this.menuService.addMenuFactories((preProps: string[], features: string[], projectConfig: ProjectConfig, groups: string[]) => {
       if (!isRoleAdmin(features) && !isRoleStatistics(features) && !isAuditor(groups)) {
-        return null;
+        return undefined;
       }
       return {
         id: 'ROOT_Data',
@@ -250,10 +252,5 @@ export class InitService {
       config.unshift(route);
     });
     this.router.resetConfig(config);
-  }
-
-  private abortCall(): void {
-    this.abortController.abort();
-    this.abortController = new AbortController();
   }
 }

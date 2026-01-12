@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2023 One Identity LLC.
+ * Copyright 2024 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -24,7 +24,7 @@
  *
  */
 
-import { EntityCollectionData, EntityData, MultiValue } from 'imx-qbm-dbts';
+import { EntityCollectionData, EntityData, MultiValue } from '@imx-modules/imx-qbm-dbts';
 import { buildWorkingStepsOrdered } from './request-info/step-helper';
 
 export class WorkflowDataWrapper {
@@ -34,11 +34,11 @@ export class WorkflowDataWrapper {
       WorkflowData?: EntityCollectionData;
       WorkflowSteps?: EntityCollectionData;
       CanRevokeDelegation?: boolean;
-    }
+    },
   ) {}
 
   public canEscalateDecision(decisionLevel: number): boolean {
-    const workflowStep = this.data?.WorkflowSteps?.Entities?.find((step) => step.Columns.LevelNumber.Value === decisionLevel)?.Columns;
+    const workflowStep = this.data?.WorkflowSteps?.Entities?.find((step) => step.Columns?.LevelNumber.Value === decisionLevel)?.Columns;
 
     return (workflowStep?.EscalationSteps?.Value ?? 0) !== 0;
   }
@@ -63,13 +63,15 @@ export class WorkflowDataWrapper {
 
   public canRevokeDelegatedApprover(userUid: string, decisionLevel: number): boolean {
     return (
-      this.data.CanRevokeDelegation && this.getWorkflowDataItem(userUid, decisionLevel)?.Columns?.UID_PersonInsteadOf?.Value?.length > 0
+      (this.data.CanRevokeDelegation && !!this.getWorkflowDataItem(userUid, decisionLevel)?.Columns?.UID_PersonInsteadOf?.Value?.length) ||
+      false
     );
   }
 
   public canRevokeAdditionalApprover(userUid: string, decisionLevel: number): boolean {
     return (
-      this.data.CanRevokeDelegation && this.getWorkflowDataItem(userUid, decisionLevel)?.Columns?.UID_PersonAdditional?.Value?.length > 0
+      (this.data.CanRevokeDelegation && !!this.getWorkflowDataItem(userUid, decisionLevel)?.Columns?.UID_PersonAdditional?.Value?.length) ||
+      false
     );
   }
 
@@ -81,31 +83,36 @@ export class WorkflowDataWrapper {
     if (!workflowStep) return false;
 
     return (
-      !workflowDataItem.Columns.IsFromDelegation?.Value &&
-      !workflowDataItem.Columns.UID_PersonAdditional?.Value?.length &&
-      !workflowDataItem.Columns.UID_PersonInsteadOf?.Value?.length &&
-      workflowStep.Columns.IsInsteadOfAllowed?.Value
+      !workflowDataItem.Columns?.IsFromDelegation?.Value &&
+      !workflowDataItem.Columns?.UID_PersonAdditional?.Value?.length &&
+      !workflowDataItem.Columns?.UID_PersonInsteadOf?.Value?.length &&
+      workflowStep.Columns?.IsInsteadOfAllowed?.Value
     );
   }
 
   public isInsteadOfAllowedForEscalation(qerWorkingMethode: string, decisionLevel: number): boolean {
-    const currentStep = buildWorkingStepsOrdered(decisionLevel,qerWorkingMethode,this.data.WorkflowSteps).filter(elem=>elem.order === 1).pop();
-    if(!currentStep) return false;
+    const currentStep = buildWorkingStepsOrdered(decisionLevel, qerWorkingMethode, this.data.WorkflowSteps ?? { TotalCount: 0 })
+      .filter((elem) => elem.order === 1)
+      .pop();
+    if (!currentStep) return false;
 
-
-    const workflowDataItem = this.data.WorkflowData?.Entities.filter((item) => item.Columns.UID_QERWorkingStep.Value === currentStep.uidWorkingStep).pop();
+    const workflowDataItem = this.data.WorkflowData?.Entities?.filter(
+      (item) => item.Columns?.UID_QERWorkingStep.Value === currentStep.uidWorkingStep,
+    ).pop();
     if (!workflowDataItem) return false;
 
-    const workflowStep = this.data.WorkflowSteps?.Entities.filter((item) => item.Columns.UID_QERWorkingStep.Value === currentStep.uidWorkingStep).pop();
+    const workflowStep = this.data.WorkflowSteps?.Entities?.filter(
+      (item) => item.Columns?.UID_QERWorkingStep.Value === currentStep.uidWorkingStep,
+    ).pop();
     if (!workflowStep) return false;
 
     this.getWorkflowStep(workflowDataItem);
 
     return (
-      !workflowDataItem.Columns.IsFromDelegation?.Value &&
-      !workflowDataItem.Columns.UID_PersonAdditional?.Value?.length &&
-      !workflowDataItem.Columns.UID_PersonInsteadOf?.Value?.length &&
-      workflowStep.Columns.IsInsteadOfAllowed?.Value
+      !workflowDataItem.Columns?.IsFromDelegation?.Value &&
+      !workflowDataItem.Columns?.UID_PersonAdditional?.Value?.length &&
+      !workflowDataItem.Columns?.UID_PersonInsteadOf?.Value?.length &&
+      workflowStep.Columns?.IsInsteadOfAllowed?.Value
     );
   }
 
@@ -117,10 +124,10 @@ export class WorkflowDataWrapper {
 
       if (workflowStep) {
         return (
-          !workflowDataItem.Columns.IsFromDelegation?.Value &&
-          !workflowDataItem.Columns.UID_PersonAdditional?.Value?.length &&
-          !workflowDataItem.Columns.UID_PersonInsteadOf?.Value?.length &&
-          workflowStep.Columns.IsAdditionalAllowed?.Value
+          !workflowDataItem.Columns?.IsFromDelegation?.Value &&
+          !workflowDataItem.Columns?.UID_PersonAdditional?.Value?.length &&
+          !workflowDataItem.Columns?.UID_PersonInsteadOf?.Value?.length &&
+          workflowStep.Columns?.IsAdditionalAllowed?.Value
         );
       }
     }
@@ -135,26 +142,26 @@ export class WorkflowDataWrapper {
       const workflowStep = this.getWorkflowStep(workflowDataItem);
 
       if (workflowStep) {
-        return MultiValue.FromString(workflowStep.Columns.DirectSteps.Value)
+        return MultiValue.FromString(workflowStep.Columns?.DirectSteps.Value)
           .GetValues()
           .map((step) => Number(step));
       }
     }
 
-    return undefined;
+    return [];
   }
 
-  private getWorkflowDataItem(userUid: string, decisionLevel: number): EntityData {
-    return this.data.WorkflowData?.Entities.filter(
-      (item) => item.Columns.UID_PersonHead.Value === userUid && item.Columns.LevelNumber.Value === decisionLevel
+  private getWorkflowDataItem(userUid: string, decisionLevel: number): EntityData | undefined {
+    return this.data.WorkflowData?.Entities?.filter(
+      (item) => item.Columns?.UID_PersonHead.Value === userUid && item.Columns?.LevelNumber.Value === decisionLevel,
     )
-      .sort((item1, item2) => this.ascending(item1.Columns.SubLevelNumber?.Value, item2.Columns.SubLevelNumber?.Value))
+      .sort((item1, item2) => this.ascending(item1.Columns?.SubLevelNumber?.Value, item2.Columns?.SubLevelNumber?.Value))
       .pop();
   }
 
-  private getWorkflowStep(workflowDataItem: EntityData): EntityData {
-    return this.data.WorkflowSteps?.Entities.filter(
-      (item) => item.Columns.UID_QERWorkingStep.Value === workflowDataItem.Columns.UID_QERWorkingStep.Value
+  private getWorkflowStep(workflowDataItem: EntityData): EntityData | undefined {
+    return this.data.WorkflowSteps?.Entities?.filter(
+      (item) => item.Columns?.UID_QERWorkingStep.Value === workflowDataItem.Columns?.UID_QERWorkingStep.Value,
     ).pop();
   }
 
