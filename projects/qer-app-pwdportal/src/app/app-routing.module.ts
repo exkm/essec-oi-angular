@@ -9,7 +9,7 @@
  * those terms.
  *
  *
- * Copyright 2024 One Identity LLC.
+ * Copyright 2023 One Identity LLC.
  * ALL RIGHTS RESERVED.
  *
  * ONE IDENTITY LLC. MAKES NO REPRESENTATIONS OR
@@ -27,7 +27,7 @@
 import { InjectionToken, NgModule } from '@angular/core';
 import { ActivatedRouteSnapshot, RouterModule, Routes } from '@angular/router';
 import { AuthenticationGuardService, LoginComponent, RouteGuardService } from 'qbm';
-import { PasswordDashboardComponent, PasswordQuestionsModule, PasswordResetComponent } from 'qer';
+import { PasswordDashboardComponent, PasswordResetComponent, PasswordQuestionsComponent, DashboardPwEssecComponent } from 'qer';
 
 const externalUrlProvider = new InjectionToken('externalUrlRedirectResolver');
 
@@ -40,7 +40,7 @@ const routes: Routes = [
   },
   {
     path: 'dashboard',
-    component: PasswordDashboardComponent,
+    component: DashboardPwEssecComponent,
     canActivate: [RouteGuardService],
     resolve: [RouteGuardService],
   },

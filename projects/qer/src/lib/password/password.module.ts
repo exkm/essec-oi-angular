@@ -48,6 +48,7 @@ import { PwdMetadataService } from './metadata/pwd-metadata.service';
 import { PasswordQueryComponent } from './password-query.component';
 import { PasswordResetComponent } from './password-reset.component';
 import { PasswordService } from './password.service';
+import { DashboardPwEssecComponent } from './dashboard-pw-essec/dashboard-pw-essec.component';
 
 @NgModule({
   imports: [
@@ -82,7 +83,7 @@ import { PasswordService } from './password.service';
       useClass: PwdMetadataService,
     },
   ],
-  exports: [PasswordResetComponent],
-  declarations: [CheckPasswordsComponent, PasswordDashboardComponent, PasswordResetComponent, PasswordQueryComponent],
+  exports: [PasswordResetComponent, DashboardPwEssecComponent],
+  declarations: [CheckPasswordsComponent, PasswordDashboardComponent, PasswordResetComponent, PasswordQueryComponent, DashboardPwEssecComponent],
 })
 export class PasswordModule {}
